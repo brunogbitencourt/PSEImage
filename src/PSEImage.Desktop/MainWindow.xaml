@@ -1,12 +1,63 @@
 ﻿<Window x:Class="PSEImage.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:PSEImage.Desktop"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="PSE-Image"
+        Height="650"
+        Width="1050"
+        WindowStartupLocation="CenterScreen">
 
-    </Grid>
+	<Grid Margin="16">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto"/>
+			<RowDefinition Height="*"/>
+		</Grid.RowDefinitions>
+
+		<StackPanel Grid.Row="0"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,16">
+
+			<Button Content="Abrir PNG"
+                    Click="Abrir_Click"
+                    Padding="15,8"
+                    Margin="0,0,10,0"/>
+
+			<Button x:Name="ComplementoButton"
+                    Content="Aplicar complemento"
+                    Click="Complemento_Click"
+                    IsEnabled="False"
+                    Padding="15,8"
+                    Margin="0,0,10,0"/>
+
+			<Button x:Name="SalvarButton"
+                    Content="Salvar PNG"
+                    Click="Salvar_Click"
+                    IsEnabled="False"
+                    Padding="15,8"/>
+		</StackPanel>
+
+		<Grid Grid.Row="1">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="*"/>
+				<ColumnDefinition Width="*"/>
+			</Grid.ColumnDefinitions>
+
+			<GroupBox Header="Imagem em escala de cinza"
+                      Grid.Column="0"
+                      Margin="0,0,8,0">
+
+				<Image x:Name="OriginalPreview"
+                       Stretch="Uniform"
+                       Margin="10"/>
+			</GroupBox>
+
+			<GroupBox Header="Imagem processada"
+                      Grid.Column="1"
+                      Margin="8,0,0,0">
+
+				<Image x:Name="ProcessedPreview"
+                       Stretch="Uniform"
+                       Margin="10"/>
+			</GroupBox>
+		</Grid>
+	</Grid>
 </Window>
