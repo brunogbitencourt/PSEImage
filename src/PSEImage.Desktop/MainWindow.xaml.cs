@@ -43,6 +43,11 @@ public partial class MainWindow : Window
 
             ComplementoButton.IsEnabled = true;
             SalvarButton.IsEnabled = false;
+
+            BrightnessSlider.Value = 0;
+            BrightnessValueText.Text = "Brilho: 0";
+            BrightnessSlider.IsEnabled = true;
+
         }
         catch (Exception ex)
         {
@@ -51,6 +56,32 @@ public partial class MainWindow : Window
             );
         }
     }
+
+
+    private void BrightnessSlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_originalImage is null)
+            return;
+
+        int brightness = (int)BrightnessSlider.Value;
+
+        BrightnessValueText.Text = $"Brilho: {brightness}";
+
+        var filter = new BrightnessFilter();
+
+        _processedImage = filter.Apply(
+            _originalImage,
+            brightness
+        );
+
+        ProcessedPreview.Source =
+            WpfImageAdapter.ToBitmapSource(_processedImage);
+
+        SalvarButton.IsEnabled = true;
+    }
+
 
     private void Complemento_Click(
         object sender, RoutedEventArgs e)
