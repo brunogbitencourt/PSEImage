@@ -51,6 +51,11 @@
             IsEnabled="False"
             ValueChanged="BrightnessSlider_ValueChanged"/>
 
+				<Button Content="Editor de blocos"
+        Click="AbrirEditor_Click"
+        Padding="15,8"
+        Margin="0,0,10,0"/>
+
 			</StackPanel>
 
 		</StackPanel>

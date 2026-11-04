@@ -1,0 +1,51 @@
+﻿<Window x:Class="PSEImage.Desktop.BlockEditorWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="PSE-Image - Editor de Blocos"
+    Width="950"
+    Height="650"
+    WindowStartupLocation="CenterOwner">
+
+	<Grid>
+		<Grid.ColumnDefinitions>
+			<ColumnDefinition Width="200"/>
+			<ColumnDefinition Width="*"/>
+		</Grid.ColumnDefinitions>
+
+		<StackPanel Grid.Column="0"
+                    Background="#EFF3F8"
+                    Margin="12">
+
+			<TextBlock Text="Blocos disponíveis"
+                       FontWeight="Bold"
+                       FontSize="16"
+                       Margin="5,5,5,20"/>
+
+			<Button Content="+ Imagem"
+                    Click="AddImage_Click"
+                    Padding="12"
+                    Margin="0,0,0,10"/>
+
+			<Button Content="+ Brilho"
+                    Click="AddBrightness_Click"
+                    Padding="12"
+                    Margin="0,0,0,10"/>
+
+			<TextBlock
+                Text="Adicione os blocos e movimente-os no espaço de trabalho."
+                TextWrapping="Wrap"
+                Foreground="#555555"
+                Margin="5,15,5,0"/>
+		</StackPanel>
+
+		<Border Grid.Column="1"
+                BorderBrush="#CBD5E1"
+                BorderThickness="1"
+                Margin="0,12,12,12">
+
+			<Canvas x:Name="EditorCanvas"
+                    Background="#F8FAFC"
+                    ClipToBounds="True"/>
+		</Border>
+	</Grid>
+</Window>

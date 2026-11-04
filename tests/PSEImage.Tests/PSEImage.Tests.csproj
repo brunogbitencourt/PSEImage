@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PSEImage.Processing\PSEImage.Processing.csproj" />
+    <ProjectReference Include="..\..\src\PSEImage.Engine\PSEImage.Engine.csproj" />
   </ItemGroup>
 
 </Project>

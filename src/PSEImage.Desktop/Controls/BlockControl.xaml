@@ -1,0 +1,41 @@
+﻿<UserControl x:Class="PSEImage.Desktop.Controls.BlockControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Width="165"
+    Height="85"
+    MouseLeftButtonDown="BeginDrag"
+    MouseMove="MoveBlock"
+    MouseLeftButtonUp="EndDrag"
+    LostMouseCapture="StopDrag">
+
+	<Border Background="#253247"
+            BorderBrush="#538CE0"
+            BorderThickness="1.5"
+            CornerRadius="8">
+
+		<Grid>
+			<Grid.RowDefinitions>
+				<RowDefinition Height="34"/>
+				<RowDefinition Height="*"/>
+			</Grid.RowDefinitions>
+
+			<Border Background="#344A68"
+                    CornerRadius="7,7,0,0">
+
+				<TextBlock x:Name="TitleText"
+                           Text="Bloco"
+                           Foreground="White"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Margin="12,0"/>
+			</Border>
+
+			<TextBlock Grid.Row="1"
+                       Text="Arraste para mover"
+                       Foreground="#BCCCE0"
+                       FontSize="11"
+                       VerticalAlignment="Center"
+                       HorizontalAlignment="Center"/>
+		</Grid>
+	</Border>
+</UserControl>

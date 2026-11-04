@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PSEImage.Processing\PSEImage.Processing.csproj" />
+    <ProjectReference Include="..\PSEImage.Engine\PSEImage.Engine.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

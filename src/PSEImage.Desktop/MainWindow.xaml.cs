@@ -130,4 +130,15 @@ public partial class MainWindow : Window
             );
         }
     }
+
+    private void AbrirEditor_Click(
+    object sender, RoutedEventArgs e)
+    {
+        var editor = new BlockEditorWindow
+        {
+            Owner = this
+        };
+
+        editor.Show();
+    }
 }
