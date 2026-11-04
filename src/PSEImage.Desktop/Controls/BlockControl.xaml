@@ -8,34 +8,64 @@
     MouseLeftButtonUp="EndDrag"
     LostMouseCapture="StopDrag">
 
-	<Border Background="#253247"
+  <Grid>
+    <Border Background="#253247"
             BorderBrush="#538CE0"
             BorderThickness="1.5"
             CornerRadius="8">
 
-		<Grid>
-			<Grid.RowDefinitions>
-				<RowDefinition Height="34"/>
-				<RowDefinition Height="*"/>
-			</Grid.RowDefinitions>
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="34"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-			<Border Background="#344A68"
-                    CornerRadius="7,7,0,0">
+        <Border Background="#344A68"
+                CornerRadius="7,7,0,0">
 
-				<TextBlock x:Name="TitleText"
-                           Text="Bloco"
-                           Foreground="White"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center"
-                           Margin="12,0"/>
-			</Border>
+          <TextBlock x:Name="TitleText"
+                     Text="Bloco"
+                     Foreground="White"
+                     FontWeight="SemiBold"
+                     VerticalAlignment="Center"
+                     Margin="12,0"/>
+        </Border>
 
-			<TextBlock Grid.Row="1"
-                       Text="Arraste para mover"
-                       Foreground="#BCCCE0"
-                       FontSize="11"
-                       VerticalAlignment="Center"
-                       HorizontalAlignment="Center"/>
-		</Grid>
-	</Border>
+        <TextBlock Grid.Row="1"
+                   Text="Arraste para mover"
+                   Foreground="#BCCCE0"
+                   FontSize="11"
+                   VerticalAlignment="Center"
+                   HorizontalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <!-- Porta de entrada -->
+    <Ellipse x:Name="InputPort"
+             Width="12"
+             Height="12"
+             Fill="#16A34A"
+             Stroke="White"
+             StrokeThickness="1"
+             HorizontalAlignment="Left"
+             VerticalAlignment="Center"
+             Margin="2,0,0,0"
+             Cursor="Cross"
+             ToolTip="Entrada"
+             MouseLeftButtonDown="InputPort_Click"/>
+
+    <!-- Porta de saída -->
+    <Ellipse x:Name="OutputPort"
+             Width="12"
+             Height="12"
+             Fill="#3B82F6"
+             Stroke="White"
+             StrokeThickness="1"
+             HorizontalAlignment="Right"
+             VerticalAlignment="Center"
+             Margin="0,0,2,0"
+             Cursor="Cross"
+             ToolTip="Saída"
+             MouseLeftButtonDown="OutputPort_Click"/>
+  </Grid>
 </UserControl>

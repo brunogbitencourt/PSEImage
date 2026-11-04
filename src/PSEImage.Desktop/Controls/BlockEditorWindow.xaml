@@ -36,16 +36,24 @@
                 TextWrapping="Wrap"
                 Foreground="#555555"
                 Margin="5,15,5,0"/>
-		</StackPanel>
+
+      <TextBlock x:Name="StatusText"
+                 Text="Clique na saída de um bloco e depois na entrada de outro."
+                 Foreground="#334155"
+                 TextWrapping="Wrap"
+                 Margin="5,20,5,0"/>
+
+    </StackPanel>
 
 		<Border Grid.Column="1"
                 BorderBrush="#CBD5E1"
                 BorderThickness="1"
                 Margin="0,12,12,12">
 
-			<Canvas x:Name="EditorCanvas"
-                    Background="#F8FAFC"
-                    ClipToBounds="True"/>
+      <Canvas x:Name="EditorCanvas"
+        Background="#F8FAFC"
+        ClipToBounds="True"
+        SizeChanged="EditorCanvas_SizeChanged"/>
 		</Border>
 	</Grid>
 </Window>

@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PSEImage.Engine.Nodes;
@@ -12,6 +13,12 @@ public partial class BlockControl : UserControl
     private bool _isDragging;
     private Point _mouseOffset;
 
+    public BlockNode Node => _node;
+
+    public event Action<BlockControl>? InputSelected;
+    public event Action<BlockControl>? OutputSelected;
+    public event Action<BlockControl>? PositionChanged;
+
     public BlockControl(BlockNode node)
     {
         InitializeComponent();
@@ -24,60 +31,83 @@ public partial class BlockControl : UserControl
             BlockType.Brightness => "Brilho",
             _ => "Bloco"
         };
+
+        if (node.Type == BlockType.ImageInput)
+            InputPort.Visibility = Visibility.Collapsed;
+    }
+
+    private void InputPort_Click(
+        object sender, MouseButtonEventArgs e)
+    {
+        InputSelected?.Invoke(this);
+        e.Handled = true;
+    }
+
+    private void OutputPort_Click(
+        object sender, MouseButtonEventArgs e)
+    {
+        OutputSelected?.Invoke(this);
+        e.Handled = true;
+    }
+
+    public Point GetInputPosition(Canvas canvas)
+    {
+        return InputPort.TranslatePoint(
+            new Point(InputPort.ActualWidth / 2,
+                      InputPort.ActualHeight / 2),
+            canvas);
+    }
+
+    public Point GetOutputPosition(Canvas canvas)
+    {
+        return OutputPort.TranslatePoint(
+            new Point(OutputPort.ActualWidth / 2,
+                      OutputPort.ActualHeight / 2),
+            canvas);
     }
 
     private void BeginDrag(
-        object sender,
-        MouseButtonEventArgs e)
+        object sender, MouseButtonEventArgs e)
     {
         if (Parent is not Canvas)
             return;
 
-        // Posição do clique dentro do próprio bloco.
         _mouseOffset = e.GetPosition(this);
-
-        // Mantém os eventos do mouse no bloco.
         _isDragging = CaptureMouse();
 
         e.Handled = _isDragging;
     }
 
     private void MoveBlock(
-        object sender,
-        MouseEventArgs e)
+        object sender, MouseEventArgs e)
     {
         if (!_isDragging ||
             e.LeftButton != MouseButtonState.Pressed ||
             Parent is not Canvas canvas)
             return;
 
-        // Posição do cursor relativa ao Canvas.
         Point position = e.GetPosition(canvas);
 
         double maxX = Math.Max(
-            0, canvas.ActualWidth - ActualWidth
-        );
+            0, canvas.ActualWidth - ActualWidth);
 
         double maxY = Math.Max(
-            0, canvas.ActualHeight - ActualHeight
-        );
+            0, canvas.ActualHeight - ActualHeight);
 
-        // Evita que o bloco saia da área do editor.
         _node.X = Math.Clamp(
-            position.X - _mouseOffset.X, 0, maxX
-        );
+            position.X - _mouseOffset.X, 0, maxX);
 
         _node.Y = Math.Clamp(
-            position.Y - _mouseOffset.Y, 0, maxY
-        );
+            position.Y - _mouseOffset.Y, 0, maxY);
 
         Canvas.SetLeft(this, _node.X);
         Canvas.SetTop(this, _node.Y);
+
+        PositionChanged?.Invoke(this);
     }
 
     private void EndDrag(
-        object sender,
-        MouseButtonEventArgs e)
+        object sender, MouseButtonEventArgs e)
     {
         _isDragging = false;
         ReleaseMouseCapture();
@@ -86,8 +116,7 @@ public partial class BlockControl : UserControl
     }
 
     private void StopDrag(
-        object sender,
-        MouseEventArgs e)
+        object sender, MouseEventArgs e)
     {
         _isDragging = false;
     }
