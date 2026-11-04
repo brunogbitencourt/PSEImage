@@ -3,7 +3,8 @@
 public enum BlockType
 {
     ImageInput,
-    Brightness
+    Brightness,
+    Display
 }
 
 public sealed class BlockNode
@@ -14,6 +15,8 @@ public sealed class BlockNode
 
     public double X { get; set; }
     public double Y { get; set; }
+
+    public int Brightness { get; set; } = 0;
 
     public BlockNode(BlockType type, double x, double y)
     {
