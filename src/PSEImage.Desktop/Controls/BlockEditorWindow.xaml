@@ -4,6 +4,7 @@
     Title="PSE-Image - Editor de Blocos"
     Width="1250"
     Height="720"
+	PreviewKeyDown="BlockEditorWindow_PreviewKeyDown"	
     WindowStartupLocation="CenterOwner">
 
   <Grid Margin="10">
@@ -34,7 +35,14 @@
       <Button Content="+ Exibição"
               Click="AddDisplay_Click"
               Padding="10"/>
-    </StackPanel>
+
+			<Button Content="Excluir bloco selecionado"
+        Click="DeleteSelected_Click"
+        Padding="10"
+        Margin="0,20,0,0"
+        Background="#FEE2E2"
+        Foreground="#991B1B"/>
+		</StackPanel>
 
     <!-- Espaço de trabalho -->
     <Border Grid.Column="1"

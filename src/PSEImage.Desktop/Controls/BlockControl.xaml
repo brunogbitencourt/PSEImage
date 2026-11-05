@@ -7,10 +7,13 @@
     MouseLeftButtonDown="BeginDrag"
     MouseMove="MoveBlock"
     MouseLeftButtonUp="EndDrag"
+    Focusable="True"
     LostMouseCapture="StopDrag">
+    
 
     <Grid>
-        <Border Background="#253247"
+        <Border x:Name="BlockBorder"
+                Background="#253247"
                 BorderBrush="#538CE0"
                 BorderThickness="1.5"
                 CornerRadius="8">

@@ -10,6 +10,8 @@ using PSEImage.Engine.Nodes;
 using PSEImage.Processing.Imaging;
 using ShapePath = System.Windows.Shapes.Path;
 using System.Windows.Threading;
+using System.Windows.Input;
+using System.Windows.Controls.Primitives;
 
 namespace PSEImage.Desktop;
 
@@ -112,6 +114,14 @@ public partial class BlockEditorWindow : Window
 
         // Cria sua representação visual.
         var control = new BlockControl(node);
+
+
+        _selectedBlock?.SetSelected(false);
+
+        _selectedBlock = control;
+
+        _selectedBlock.SetSelected(true);
+
 
         // Associa os eventos do controle visual.
         control.NodeSelected += SelectNode;
@@ -357,6 +367,76 @@ public partial class BlockEditorWindow : Window
     }
 
 
+    private void RemoveSelectedBlock()
+    {
+        if (_selectedBlock is null)
+            return;
+
+        BlockControl control = _selectedBlock;
+        Guid nodeId = control.Node.Id;
+
+        // Identifica as conexões visuais associadas ao nó.
+        var connectionsToRemove = _paths.Keys
+            .Where(connection =>
+                connection.SourceNodeId == nodeId ||
+                connection.TargetNodeId == nodeId)
+            .ToList();
+
+        // Primeiro remove o nó e suas conexões do grafo.
+        if (!_graph.RemoveNode(nodeId))
+            return;
+
+        // Remove as linhas correspondentes do Canvas.
+        foreach (var connection in connectionsToRemove)
+        {
+            var path = _paths[connection];
+
+            EditorCanvas.Children.Remove(path);
+            _paths.Remove(connection);
+        }
+
+        // Cancela uma conexão que estivesse sendo criada
+        // a partir do bloco excluído.
+        if (_selectedSource?.Node.Id == nodeId)
+            _selectedSource = null;
+
+        // Desassocia os eventos do controle.
+        control.NodeSelected -= SelectNode;
+        control.OutputSelected -= OnOutputSelected;
+        control.InputSelected -= OnInputSelected;
+        control.PositionChanged -= OnPositionChanged;
+
+        // Remove o bloco visual.
+        EditorCanvas.Children.Remove(control);
+        _controls.Remove(nodeId);
+
+        // Remove imagens e informações associadas ao nó.
+        _inputImages.Remove(nodeId);
+        _inputFileNames.Remove(nodeId);
+
+        // Limpa a seleção atual.
+        _selectedBlock = null;
+
+        // Invalida resultados que dependiam do grafo antigo.
+        ClearProcessedPreviews();
+
+        // Restaura o painel de propriedades.
+        SelectedBlockText.Text = "Nenhum bloco selecionado";
+
+        LoadPngButton.IsEnabled = false;
+        BrightnessSlider.IsEnabled = false;
+
+        BrightnessText.Text = "Brilho: —";
+        SourceFileText.Text = "";
+
+        ResultPreview.Source = null;
+
+        StatusText.Text =
+            "Bloco e conexões removidos com sucesso.";
+    }
+
+
+
     // ==========================================
     // PRÉ-VISUALIZAÇÃO NO PAINEL LATERAL
     // ==========================================
@@ -593,4 +673,31 @@ public partial class BlockEditorWindow : Window
 
         path.Data = geometry;
     }
+
+
+    private void BlockEditorWindow_PreviewKeyDown(
+        object sender,
+        KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete)
+            return;
+
+        if (_selectedBlock is null)
+            return;
+
+        // Não interfere na edição de campos de texto.
+        if (Keyboard.FocusedElement is TextBoxBase)
+            return;
+
+        RemoveSelectedBlock();
+
+        e.Handled = true;
+    }
+
+    private void DeleteSelected_Click(
+    object sender, RoutedEventArgs e)
+    {
+        RemoveSelectedBlock();
+    }
+
 }

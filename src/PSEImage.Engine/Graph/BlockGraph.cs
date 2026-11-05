@@ -97,4 +97,28 @@ public sealed class BlockGraph
 
         return false;
     }
+
+
+    public bool RemoveNode(Guid nodeId)
+    {
+        // Procura o nó pelo identificador.
+        var node = _nodes.FirstOrDefault(n => n.Id == nodeId);
+
+        if (node is null)
+            return false;
+
+        // Remove todas as conexões que entram
+        // ou saem desse nó.
+        _connections.RemoveAll(connection =>
+            connection.SourceNodeId == nodeId ||
+            connection.TargetNodeId == nodeId
+        );
+
+        // Remove o próprio nó.
+        _nodes.Remove(node);
+
+        return true;
+    }
+
+
 }

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using PSEImage.Engine.Nodes;
 using System.Windows.Media.Imaging;
+using System.Windows.Media;
 
 namespace PSEImage.Desktop.Controls;
 
@@ -79,6 +80,7 @@ public partial class BlockControl : UserControl
             return;
 
         NodeSelected?.Invoke(this);
+        Focus();
 
         _mouseOffset = e.GetPosition(this);
         _isDragging = CaptureMouse();
@@ -145,6 +147,29 @@ public partial class BlockControl : UserControl
 
         PreviewStatusText.Text =
             $"{bitmap.PixelWidth} x {bitmap.PixelHeight}";
+    }
+
+
+
+    public void SetSelected(bool isSelected)
+    {
+        if (isSelected)
+        {
+            // Destaca o bloco selecionado.
+            BlockBorder.BorderBrush = Brushes.Orange;
+            BlockBorder.BorderThickness = new Thickness(3);
+        }
+        else
+        {
+            // Restaura a aparência original.
+            BlockBorder.BorderBrush =
+                new SolidColorBrush(
+                    Color.FromRgb(0x53, 0x8C, 0xE0)
+                );
+
+            BlockBorder.BorderThickness =
+                new Thickness(1.5);
+        }
     }
 
 
