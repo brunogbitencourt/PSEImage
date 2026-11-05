@@ -1,71 +1,94 @@
-﻿<UserControl x:Class="PSEImage.Desktop.Controls.BlockControl"
+﻿
+<UserControl x:Class="PSEImage.Desktop.Controls.BlockControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Width="165"
-    Height="85"
+    Width="210"
+    Height="160"
     MouseLeftButtonDown="BeginDrag"
     MouseMove="MoveBlock"
     MouseLeftButtonUp="EndDrag"
     LostMouseCapture="StopDrag">
 
-  <Grid>
-    <Border Background="#253247"
-            BorderBrush="#538CE0"
-            BorderThickness="1.5"
-            CornerRadius="8">
+    <Grid>
+        <Border Background="#253247"
+                BorderBrush="#538CE0"
+                BorderThickness="1.5"
+                CornerRadius="8">
 
-      <Grid>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="34"/>
-          <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="32"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="22"/>
+                </Grid.RowDefinitions>
 
-        <Border Background="#344A68"
-                CornerRadius="7,7,0,0">
+                <!-- Título do bloco -->
+                <Border Grid.Row="0"
+                        Background="#344A68"
+                        CornerRadius="7,7,0,0">
 
-          <TextBlock x:Name="TitleText"
-                     Text="Bloco"
-                     Foreground="White"
-                     FontWeight="SemiBold"
-                     VerticalAlignment="Center"
-                     Margin="12,0"/>
+                    <TextBlock x:Name="TitleText"
+                               Text="Bloco"
+                               Foreground="White"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Margin="12,0"/>
+                </Border>
+
+                <!-- Área de pré-visualização -->
+                <Border Grid.Row="1"
+                        Margin="14,7,14,3"
+                        Background="#162131"
+                        CornerRadius="4"
+                        ClipToBounds="True">
+
+                    <Grid>
+                        <Image x:Name="NodePreview"
+                               Stretch="Uniform"/>
+
+                        <TextBlock x:Name="PreviewPlaceholder"
+                                   Text="Sem imagem"
+                                   Foreground="#A7B8CC"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   FontSize="11"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock x:Name="PreviewStatusText"
+                           Grid.Row="2"
+                           Text="Aguardando imagem"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontSize="10"
+                           Foreground="#BCCCE0"/>
+            </Grid>
         </Border>
 
-        <TextBlock Grid.Row="1"
-                   Text="Arraste para mover"
-                   Foreground="#BCCCE0"
-                   FontSize="11"
-                   VerticalAlignment="Center"
-                   HorizontalAlignment="Center"/>
-      </Grid>
-    </Border>
+        <!-- Entrada -->
+        <Ellipse x:Name="InputPort"
+                 Width="12"
+                 Height="12"
+                 Fill="#16A34A"
+                 Stroke="White"
+                 StrokeThickness="1"
+                 HorizontalAlignment="Left"
+                 VerticalAlignment="Center"
+                 Margin="2,0,0,0"
+                 Cursor="Cross"
+                 MouseLeftButtonDown="InputPort_Click"/>
 
-    <!-- Porta de entrada -->
-    <Ellipse x:Name="InputPort"
-             Width="12"
-             Height="12"
-             Fill="#16A34A"
-             Stroke="White"
-             StrokeThickness="1"
-             HorizontalAlignment="Left"
-             VerticalAlignment="Center"
-             Margin="2,0,0,0"
-             Cursor="Cross"
-             ToolTip="Entrada"
-             MouseLeftButtonDown="InputPort_Click"/>
-
-    <!-- Porta de saída -->
-    <Ellipse x:Name="OutputPort"
-             Width="12"
-             Height="12"
-             Fill="#3B82F6"
-             Stroke="White"
-             StrokeThickness="1"
-             HorizontalAlignment="Right"
-             VerticalAlignment="Center"
-             Margin="0,0,2,0"
-             Cursor="Cross"
-             ToolTip="Saída"
-             MouseLeftButtonDown="OutputPort_Click"/>
-  </Grid>
+        <!-- Saída -->
+        <Ellipse x:Name="OutputPort"
+                 Width="12"
+                 Height="12"
+                 Fill="#3B82F6"
+                 Stroke="White"
+                 StrokeThickness="1"
+                 HorizontalAlignment="Right"
+                 VerticalAlignment="Center"
+                 Margin="0,0,2,0"
+                 Cursor="Cross"
+                 MouseLeftButtonDown="OutputPort_Click"/>
+    </Grid>
 </UserControl>

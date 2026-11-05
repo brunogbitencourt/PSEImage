@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PSEImage.Engine.Nodes;
+using System.Windows.Media.Imaging;
 
 namespace PSEImage.Desktop.Controls;
 
@@ -18,6 +19,7 @@ public partial class BlockControl : UserControl
     public event Action<BlockControl>? InputSelected;
     public event Action<BlockControl>? OutputSelected;
     public event Action<BlockControl>? PositionChanged;
+    public event Action<BlockControl>? NodeSelected;
 
     public BlockControl(BlockNode node)
     {
@@ -29,8 +31,12 @@ public partial class BlockControl : UserControl
         {
             BlockType.ImageInput => "Imagem",
             BlockType.Brightness => "Brilho",
+            BlockType.Display => "Exibição",
             _ => "Bloco"
         };
+
+        if (node.Type == BlockType.Display)
+            OutputPort.Visibility = Visibility.Collapsed;
 
         if (node.Type == BlockType.ImageInput)
             InputPort.Visibility = Visibility.Collapsed;
@@ -71,6 +77,8 @@ public partial class BlockControl : UserControl
     {
         if (Parent is not Canvas)
             return;
+
+        NodeSelected?.Invoke(this);
 
         _mouseOffset = e.GetPosition(this);
         _isDragging = CaptureMouse();
@@ -120,4 +128,24 @@ public partial class BlockControl : UserControl
     {
         _isDragging = false;
     }
+
+
+    public void SetPreview(BitmapSource? bitmap)
+    {
+        NodePreview.Source = bitmap;
+
+        if (bitmap is null)
+        {
+            PreviewPlaceholder.Visibility = Visibility.Visible;
+            PreviewStatusText.Text = "Sem resultado";
+            return;
+        }
+
+        PreviewPlaceholder.Visibility = Visibility.Collapsed;
+
+        PreviewStatusText.Text =
+            $"{bitmap.PixelWidth} x {bitmap.PixelHeight}";
+    }
+
+
 }

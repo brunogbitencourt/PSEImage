@@ -2,30 +2,81 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
+using Microsoft.Win32;
 using PSEImage.Desktop.Controls;
+using PSEImage.Desktop.Imaging;
 using PSEImage.Engine.Graph;
 using PSEImage.Engine.Nodes;
+using PSEImage.Processing.Imaging;
+using ShapePath = System.Windows.Shapes.Path;
+using System.Windows.Threading;
 
 namespace PSEImage.Desktop;
 
 public partial class BlockEditorWindow : Window
 {
-    private readonly BlockGraph _graph = new();
+    // ==========================================
+    // MOTOR DE GRAFOS
+    // ==========================================
 
+    private readonly BlockGraph _graph = new();
+    private readonly GraphExecutor _executor = new();
+
+    // Relaciona os nós lógicos aos controles visuais.
     private readonly Dictionary<Guid, BlockControl> _controls = new();
 
-    private readonly Dictionary<BlockConnection, Path> _paths = new();
+    // Relaciona as conexões aos desenhos das linhas.
+    private readonly Dictionary<BlockConnection, ShapePath> _paths = new();
 
+    // Imagens associadas aos blocos de entrada.
+    private readonly Dictionary<Guid, ImageData> _inputImages = new();
+
+    // Nomes dos arquivos carregados.
+    private readonly Dictionary<Guid, string> _inputFileNames = new();
+
+    // Resultados da última execução do grafo.
+    private IReadOnlyDictionary<Guid, ImageData>? _lastResults;
+
+    // Bloco cuja saída foi selecionada para criar uma conexão.
     private BlockControl? _selectedSource;
+
+    // Bloco selecionado no editor.
+    private BlockControl? _selectedBlock;
+
+    // Evita disparar alterações ao configurar
+    // o slider programaticamente.
+    private bool _updatingProperties = false;
+
+    private readonly DispatcherTimer _previewTimer = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(300)
+    };
+
+    // ==========================================
+    // CONSTRUTOR
+    // ==========================================
 
     public BlockEditorWindow()
     {
         InitializeComponent();
+        _previewTimer.Tick += (_, _) =>
+        {
+            _previewTimer.Stop();
+
+            if (IsGraphReady())
+                ExecuteAndUpdatePreviews(selectDisplay: false);
+        };
 
         AddNode(BlockType.ImageInput);
         AddNode(BlockType.Brightness);
+        AddNode(BlockType.Display);
+
+        SelectNode(_controls[_graph.Nodes[0].Id]);
     }
+
+    // ==========================================
+    // CRIAÇÃO DOS BLOCOS
+    // ==========================================
 
     private void AddImage_Click(
         object sender, RoutedEventArgs e)
@@ -39,19 +90,31 @@ public partial class BlockEditorWindow : Window
         AddNode(BlockType.Brightness);
     }
 
+    private void AddDisplay_Click(
+        object sender, RoutedEventArgs e)
+    {
+        AddNode(BlockType.Display);
+    }
+
     private void AddNode(BlockType type)
     {
         int index = _graph.Nodes.Count;
 
-        double x = 30 + (index % 3) * 190;
-        double y = 30 + (index / 3) * 110;
+        // Espaçamento considerando os blocos maiores,
+        // que agora possuem pré-visualização.
+        double x = 20 + (index % 3) * 235;
+        double y = 20 + (index / 3) * 185;
 
+        // Cria o nó lógico.
         var node = new BlockNode(type, x, y);
 
         _graph.AddNode(node);
 
+        // Cria sua representação visual.
         var control = new BlockControl(node);
 
+        // Associa os eventos do controle visual.
+        control.NodeSelected += SelectNode;
         control.OutputSelected += OnOutputSelected;
         control.InputSelected += OnInputSelected;
         control.PositionChanged += OnPositionChanged;
@@ -62,43 +125,339 @@ public partial class BlockEditorWindow : Window
 
         Canvas.SetLeft(control, node.X);
         Canvas.SetTop(control, node.Y);
+
+        ClearProcessedPreviews();
     }
+
+    // ==========================================
+    // SELEÇÃO E PROPRIEDADES DOS BLOCOS
+    // ==========================================
+
+    private void SelectNode(BlockControl control)
+    {
+        _selectedBlock = control;
+
+        BlockNode node = control.Node;
+
+        SelectedBlockText.Text = $"Bloco: {node.Type}";
+
+        // Habilita carregamento apenas no bloco Imagem.
+        LoadPngButton.IsEnabled =
+            node.Type == BlockType.ImageInput;
+
+        // Habilita o slider apenas no bloco Brilho.
+        BrightnessSlider.IsEnabled =
+            node.Type == BlockType.Brightness;
+
+        // Impede que ValueChanged seja interpretado
+        // como uma alteração feita pelo usuário.
+        _updatingProperties = true;
+
+        try
+        {
+            if (node.Type == BlockType.Brightness)
+            {
+                BrightnessSlider.Value = node.Brightness;
+
+                BrightnessText.Text =
+                    $"Brilho: {node.Brightness}";
+            }
+            else
+            {
+                BrightnessText.Text = "Brilho: —";
+            }
+        }
+        finally
+        {
+            _updatingProperties = false;
+        }
+
+        // Mostra o nome do arquivo associado ao nó.
+        if (node.Type == BlockType.ImageInput)
+        {
+            SourceFileText.Text =
+                _inputFileNames.TryGetValue(
+                    node.Id, out string? fileName)
+                    ? fileName
+                    : "Nenhuma imagem carregada";
+        }
+        else
+        {
+            SourceFileText.Text = "";
+        }
+
+        RefreshPreview();
+    }
+
+    // ==========================================
+    // SLIDER DE BRILHO
+    // ==========================================
+
+
+    private void BrightnessSlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingProperties)
+            return;
+
+        if (_selectedBlock?.Node.Type != BlockType.Brightness)
+            return;
+
+        int brightness = (int)BrightnessSlider.Value;
+
+        // Evita processar quando o valor não mudou.
+        if (_selectedBlock.Node.Brightness == brightness)
+            return;
+
+        // Atualiza o parâmetro do bloco selecionado.
+        _selectedBlock.Node.Brightness = brightness;
+
+        BrightnessText.Text = $"Brilho: {brightness}";
+
+        // Descarta imagens calculadas com parâmetros antigos.
+        ClearProcessedPreviews();
+
+        // Agenda a execução automática.
+        ScheduleAutomaticExecution();
+    }
+
+
+    // ==========================================
+    // CARREGAMENTO DE PNG
+    // ==========================================
+
+    private void LoadPng_Click(
+        object sender, RoutedEventArgs e)
+    {
+        if (_selectedBlock?.Node.Type != BlockType.ImageInput)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Selecionar imagem PNG",
+            Filter = "Imagens PNG (*.png)|*.png",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        try
+        {
+            // Carrega o PNG e converte para ImageData.
+            ImageData image =
+                WpfImageAdapter.LoadPng(dialog.FileName);
+
+            Guid nodeId = _selectedBlock.Node.Id;
+
+            // Guarda a imagem associada ao bloco.
+            _inputImages[nodeId] = image;
+
+            string fileName =
+                System.IO.Path.GetFileName(dialog.FileName);
+
+            _inputFileNames[nodeId] = fileName;
+
+            // Invalida os resultados processados anteriormente.
+            ClearProcessedPreviews();
+
+            // Mostra a imagem dentro do próprio bloco.
+            var bitmap =
+                WpfImageAdapter.ToBitmapSource(image);
+
+            _controls[nodeId].SetPreview(bitmap);
+
+            SourceFileText.Text = fileName;
+
+            RefreshPreview();
+
+            StatusText.Text =
+                "Imagem carregada com sucesso.";
+
+            ScheduleAutomaticExecution();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Erro ao carregar PNG: {ex.Message}",
+                "Erro",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error
+            );
+        }
+    }
+
+    // ==========================================
+    // EXECUÇÃO DO GRAFO
+    // ==========================================
+
+    private void ExecuteGraph_Click(
+    object sender, RoutedEventArgs e)
+    {
+        _previewTimer.Stop();
+
+        ExecuteAndUpdatePreviews(selectDisplay: true);
+    }
+
+
+    private void ExecuteAndUpdatePreviews(bool selectDisplay)
+    {
+        if (!IsGraphReady())
+        {
+            StatusText.Text =
+                "Não é possível executar: fluxo incompleto.";
+            return;
+        }
+
+        try
+        {
+            // Executa o fluxo de processamento.
+            _lastResults = _executor.Execute(
+                _graph,
+                _inputImages
+            );
+
+            // Atualiza as imagens dentro de todos os blocos.
+            foreach (var result in _lastResults)
+            {
+                Guid nodeId = result.Key;
+                ImageData image = result.Value;
+
+                var bitmap =
+                    WpfImageAdapter.ToBitmapSource(image);
+
+                _controls[nodeId].SetPreview(bitmap);
+            }
+
+            // Ao clicar no botão, selecionamos o Display.
+            // Na execução automática, mantemos o bloco atual.
+            if (selectDisplay)
+            {
+                var display = _graph.Nodes.FirstOrDefault(
+                    n => n.Type == BlockType.Display
+                );
+
+                if (display is not null)
+                    SelectNode(_controls[display.Id]);
+            }
+
+            RefreshPreview();
+
+            StatusText.Text =
+                "Fluxo atualizado com sucesso!";
+        }
+        catch (Exception ex)
+        {
+            ClearProcessedPreviews();
+
+            StatusText.Text =
+                $"Erro ao executar fluxo: {ex.Message}";
+        }
+    }
+
+
+    // ==========================================
+    // PRÉ-VISUALIZAÇÃO NO PAINEL LATERAL
+    // ==========================================
+
+    private void RefreshPreview()
+    {
+        ResultPreview.Source = null;
+
+        if (_selectedBlock is null)
+            return;
+
+        Guid nodeId = _selectedBlock.Node.Id;
+
+        // Primeiro tenta mostrar a saída processada.
+        if (_lastResults is not null &&
+            _lastResults.TryGetValue(
+                nodeId, out var result))
+        {
+            ResultPreview.Source =
+                WpfImageAdapter.ToBitmapSource(result);
+
+            return;
+        }
+
+        // Se for um bloco de entrada, mostra a imagem.
+        if (_inputImages.TryGetValue(
+            nodeId, out var input))
+        {
+            ResultPreview.Source =
+                WpfImageAdapter.ToBitmapSource(input);
+        }
+    }
+
+    // ==========================================
+    // INVALIDAÇÃO DE RESULTADOS
+    // ==========================================
+
+    private void ClearProcessedPreviews()
+    {
+        // Descarta os resultados da execução anterior.
+        _lastResults = null;
+
+        foreach (var node in _graph.Nodes)
+        {
+            // Preserva a prévia original dos blocos Imagem.
+            if (node.Type == BlockType.ImageInput)
+                continue;
+
+            // Limpa as prévias dos filtros e displays.
+            _controls[node.Id].SetPreview(null);
+        }
+
+        RefreshPreview();
+    }
+
+    // ==========================================
+    // CRIAÇÃO DAS CONEXÕES
+    // ==========================================
 
     private void OnOutputSelected(BlockControl source)
     {
         _selectedSource = source;
 
         StatusText.Text =
-            "Saída selecionada. Clique em uma porta de entrada.";
+            "Saída selecionada. Clique na entrada de outro bloco.";
     }
 
     private void OnInputSelected(BlockControl target)
     {
         if (_selectedSource is null)
         {
-            StatusText.Text = "Selecione uma saída primeiro.";
+            StatusText.Text =
+                "Selecione uma porta de saída primeiro.";
+
             return;
         }
 
         var source = _selectedSource;
+
         _selectedSource = null;
 
-        bool success = _graph.TryConnect(
+        // Solicita ao grafo a criação da conexão.
+        bool connected = _graph.TryConnect(
             source.Node.Id,
             "output",
             target.Node.Id,
             "input",
-            out string error);
+            out string error
+        );
 
-        if (!success)
+        if (!connected)
         {
             StatusText.Text = error;
             return;
         }
 
+        // Recupera a conexão recém-criada.
         var connection = _graph.Connections[^1];
 
-        var path = new Path
+        // Cria a representação visual da conexão.
+        var path = new ShapePath
         {
             Stroke = Brushes.SteelBlue,
             StrokeThickness = 2.5,
@@ -107,13 +466,55 @@ public partial class BlockEditorWindow : Window
 
         _paths.Add(connection, path);
 
-        // Desenha as linhas atrás dos blocos.
+        // Insere a conexão atrás dos blocos.
         EditorCanvas.Children.Insert(0, path);
 
         UpdatePath(connection, path);
 
-        StatusText.Text = "Conexão criada com sucesso!";
+        // Uma nova conexão altera o fluxo de processamento.
+        ClearProcessedPreviews();
+
+        StatusText.Text =
+            "Conexão criada com sucesso!";
+
+        ScheduleAutomaticExecution();
     }
+
+    // ==========================================
+    // MOVIMENTAÇÃO DOS BLOCOS
+    // ==========================================
+
+
+    private bool IsGraphReady()
+    {
+        return _graph.Nodes.All(node =>
+        {
+            if (node.Type == BlockType.ImageInput)
+                return _inputImages.ContainsKey(node.Id);
+
+            int incomingConnections =
+                _graph.Connections.Count(c =>
+                    c.TargetNodeId == node.Id);
+
+            return incomingConnections == 1;
+        });
+    }
+
+    private void ScheduleAutomaticExecution()
+    {
+        _previewTimer.Stop();
+
+        if (!IsGraphReady())
+        {
+            StatusText.Text =
+                "Fluxo incompleto. Conecte os blocos " +
+                "e carregue as imagens necessárias.";
+            return;
+        }
+
+        _previewTimer.Start();
+    }
+
 
     private void OnPositionChanged(BlockControl control)
     {
@@ -126,6 +527,10 @@ public partial class BlockEditorWindow : Window
         UpdateAllPaths();
     }
 
+    // ==========================================
+    // ATUALIZAÇÃO DAS CONEXÕES VISUAIS
+    // ==========================================
+
     private void UpdateAllPaths()
     {
         foreach (var item in _paths)
@@ -135,7 +540,8 @@ public partial class BlockEditorWindow : Window
     }
 
     private void UpdatePath(
-        BlockConnection connection, Path path)
+        BlockConnection connection,
+        ShapePath path)
     {
         BlockControl source =
             _controls[connection.SourceNodeId];
@@ -143,21 +549,30 @@ public partial class BlockEditorWindow : Window
         BlockControl target =
             _controls[connection.TargetNodeId];
 
+        // Coordenadas das portas no Canvas.
         Point start =
             source.GetOutputPosition(EditorCanvas);
 
         Point end =
             target.GetInputPosition(EditorCanvas);
 
+        // Distância usada para controlar a curvatura.
         double distance = Math.Max(
-            40, Math.Abs(end.X - start.X) / 2);
+            40,
+            Math.Abs(end.X - start.X) / 2
+        );
 
         Point control1 = new(
-            start.X + distance, start.Y);
+            start.X + distance,
+            start.Y
+        );
 
         Point control2 = new(
-            end.X - distance, end.Y);
+            end.X - distance,
+            end.Y
+        );
 
+        // Cria uma curva Bézier.
         var figure = new PathFigure
         {
             StartPoint = start
@@ -165,9 +580,15 @@ public partial class BlockEditorWindow : Window
 
         figure.Segments.Add(
             new BezierSegment(
-                control1, control2, end, true));
+                control1,
+                control2,
+                end,
+                true
+            )
+        );
 
         var geometry = new PathGeometry();
+
         geometry.Figures.Add(figure);
 
         path.Data = geometry;
