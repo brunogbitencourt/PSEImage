@@ -1,4 +1,3 @@
-﻿
 using PSEImage.Engine.Nodes;
 
 namespace PSEImage.Engine.Graph;
@@ -39,21 +38,36 @@ public sealed class BlockGraph
             return false;
         }
 
+        var output = source.Definition.Outputs.FirstOrDefault(
+            p => p.Key == sourcePort);
+        if (output is null)
+        {
+            error = "A porta de saída não existe nesse bloco.";
+            return false;
+        }
+
+        var input = target.Definition.Inputs.FirstOrDefault(
+            p => p.Key == targetPort);
+        if (input is null)
+        {
+            error = "A porta de entrada não existe nesse bloco.";
+            return false;
+        }
+
+        if (output.DataType != input.DataType)
+        {
+            error = "Os tipos de dados das portas são incompatíveis.";
+            return false;
+        }
+
         if (sourceId == targetId)
         {
             error = "Um bloco não pode ligar a si mesmo.";
             return false;
         }
 
-        if (target.Type == BlockType.ImageInput)
-        {
-            error = "O bloco de imagem não possui entrada.";
-            return false;
-        }
-
         if (_connections.Any(c =>
-            c.TargetNodeId == targetId &&
-            c.TargetPort == targetPort))
+            c.TargetNodeId == targetId && c.TargetPort == targetPort))
         {
             error = "Essa entrada já possui uma conexão.";
             return false;
@@ -75,7 +89,6 @@ public sealed class BlockGraph
     {
         var visited = new HashSet<Guid>();
         var pending = new Stack<Guid>();
-
         pending.Push(targetId);
 
         while (pending.Count > 0)
@@ -98,27 +111,17 @@ public sealed class BlockGraph
         return false;
     }
 
-
     public bool RemoveNode(Guid nodeId)
     {
-        // Procura o nó pelo identificador.
         var node = _nodes.FirstOrDefault(n => n.Id == nodeId);
 
         if (node is null)
             return false;
 
-        // Remove todas as conexões que entram
-        // ou saem desse nó.
-        _connections.RemoveAll(connection =>
-            connection.SourceNodeId == nodeId ||
-            connection.TargetNodeId == nodeId
-        );
+        _connections.RemoveAll(c =>
+            c.SourceNodeId == nodeId || c.TargetNodeId == nodeId);
 
-        // Remove o próprio nó.
         _nodes.Remove(node);
-
         return true;
     }
-
-
 }

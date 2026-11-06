@@ -1,113 +1,161 @@
-﻿
 using PSEImage.Engine.Nodes;
 using PSEImage.Processing.Imaging;
-using PSEImage.Processing.Operations;
 
 namespace PSEImage.Engine.Graph;
 
+// Executa os nos em ordem topologica, transportando dados por porta.
+// O executor nao conhece nem instancia algoritmos individuais.
 public sealed class GraphExecutor
 {
-    private readonly BrightnessFilter _brightnessFilter = new();
+    private readonly IReadOnlyDictionary<BlockType, IBlockProcessor> _processors;
 
-    public IReadOnlyDictionary<Guid, ImageData> Execute(
+    public GraphExecutor(IEnumerable<IBlockProcessor>? processors = null)
+    {
+        var implementations = processors?.ToArray() ??
+            new IBlockProcessor[]
+            {
+                new BrightnessBlockProcessor(),
+                new DisplayBlockProcessor()
+            };
+
+        _processors = implementations.ToDictionary(p => p.Type);
+    }
+
+    public bool CanExecute(
         BlockGraph graph,
-        IReadOnlyDictionary<Guid, ImageData> inputImages)
+        IReadOnlyDictionary<Guid, ImageData> inputImages,
+        out string error)
     {
         ArgumentNullException.ThrowIfNull(graph);
         ArgumentNullException.ThrowIfNull(inputImages);
 
-        // Identificamos os nós pelo GUID.
-        var nodesById = graph.Nodes.ToDictionary(n => n.Id);
-
-        // Contamos quantas dependências cada nó possui.
-        var dependencies = graph.Nodes.ToDictionary(
-            n => n.Id,
-            _ => 0
-        );
-
-        foreach (var connection in graph.Connections)
+        if (graph.Nodes.Count == 0)
         {
-            dependencies[connection.TargetNodeId]++;
+            error = "Adicione pelo menos um bloco.";
+            return false;
         }
 
-        // Agrupamos as conexões por origem e destino.
-        var outgoing = graph.Connections.ToLookup(
-            c => c.SourceNodeId
-        );
+        foreach (var node in graph.Nodes)
+        {
+            if (node.Type == BlockType.ImageInput)
+            {
+                if (!inputImages.ContainsKey(node.Id))
+                {
+                    error = "Carregue uma imagem em cada bloco de entrada.";
+                    return false;
+                }
 
-        var incoming = graph.Connections.ToLookup(
-            c => c.TargetNodeId
-        );
+                continue;
+            }
 
-        // Começamos pelos nós sem dependências.
+            if (!_processors.ContainsKey(node.Type))
+            {
+                error = $"O tipo de bloco {node.Type} não possui processador.";
+                return false;
+            }
+
+            foreach (var port in node.Definition.Inputs)
+            {
+                if (!graph.Connections.Any(c =>
+                    c.TargetNodeId == node.Id && c.TargetPort == port.Key))
+                {
+                    error = $"Conecte a entrada '{port.Key}' do bloco {node.Type}.";
+                    return false;
+                }
+            }
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    public GraphExecutionResult Execute(
+        BlockGraph graph,
+        IReadOnlyDictionary<Guid, ImageData> inputImages)
+    {
+        if (!CanExecute(graph, inputImages, out var error))
+            throw new InvalidOperationException(error);
+
+        var nodesById = graph.Nodes.ToDictionary(n => n.Id);
+        var dependencies = graph.Nodes.ToDictionary(n => n.Id, _ => 0);
+
+        foreach (var connection in graph.Connections)
+            dependencies[connection.TargetNodeId]++;
+
+        var outgoing = graph.Connections.ToLookup(c => c.SourceNodeId);
+        var incoming = graph.Connections.ToLookup(c => c.TargetNodeId);
         var ready = new Queue<BlockNode>(
-            graph.Nodes.Where(n => dependencies[n.Id] == 0)
-        );
+            graph.Nodes.Where(n => dependencies[n.Id] == 0));
 
-        var results = new Dictionary<Guid, ImageData>();
+        var outputs =
+            new Dictionary<Guid, IReadOnlyDictionary<string, ImageData>>();
+        var previews = new Dictionary<Guid, ImageData>();
         int processedCount = 0;
 
         while (ready.Count > 0)
         {
             BlockNode node = ready.Dequeue();
+            IReadOnlyDictionary<string, ImageData> nodeOutputs;
 
             if (node.Type == BlockType.ImageInput)
             {
-                if (!inputImages.TryGetValue(
-                    node.Id, out var image))
+                nodeOutputs = new Dictionary<string, ImageData>
                 {
-                    throw new InvalidOperationException(
-                        $"Imagem não carregada no nó {node.Id}.");
-                }
-
-                results[node.Id] = image;
+                    ["output"] = inputImages[node.Id]
+                };
             }
             else
             {
-                var edges = incoming[node.Id].ToList();
+                var inputs = new Dictionary<string, ImageData>();
 
-                if (edges.Count != 1)
+                foreach (var edge in incoming[node.Id])
                 {
-                    throw new InvalidOperationException(
-                        $"O bloco {node.Id} precisa de uma entrada.");
+                    // Usa o nome da porta de origem, nao a primeira
+                    // saida encontrada no bloco.
+                    inputs.Add(
+                        edge.TargetPort,
+                        outputs[edge.SourceNodeId][edge.SourcePort]);
                 }
 
-                ImageData input =
-                    results[edges[0].SourceNodeId];
+                nodeOutputs = _processors[node.Type].Process(node, inputs);
 
-                results[node.Id] = node.Type switch
+                // A implementacao deve entregar exatamente as portas
+                // declaradas no catalogo.
+                var expected = node.Definition.Outputs.Select(p => p.Key)
+                    .OrderBy(k => k).ToArray();
+                var actual = nodeOutputs.Keys.OrderBy(k => k).ToArray();
+                if (!expected.SequenceEqual(actual) ||
+                    nodeOutputs.Values.Any(image => image is null))
                 {
-                    BlockType.Brightness =>
-                        _brightnessFilter.Apply(
-                            input, node.Brightness),
+                    throw new InvalidOperationException(
+                        $"Saídas inválidas retornadas pelo bloco {node.Type}.");
+                }
 
-                    BlockType.Display => input,
-
-                    _ => throw new NotSupportedException(
-                        $"Operação {node.Type} não suportada.")
-                };
+                // Blocos sem saida (Display) tambem possuem previa.
+                if (nodeOutputs.Count == 0 && inputs.Count > 0)
+                    previews[node.Id] = inputs.Values.First();
             }
+
+            outputs[node.Id] = nodeOutputs;
+
+            if (nodeOutputs.Count > 0)
+                previews[node.Id] = nodeOutputs.Values.First();
 
             processedCount++;
 
-            // Libera os nós cujas entradas já estão prontas.
-            foreach (var connection in outgoing[node.Id])
+            foreach (var edge in outgoing[node.Id])
             {
-                Guid targetId = connection.TargetNodeId;
-
+                Guid targetId = edge.TargetNodeId;
                 dependencies[targetId]--;
 
                 if (dependencies[targetId] == 0)
-                {
                     ready.Enqueue(nodesById[targetId]);
-                }
             }
         }
 
         if (processedCount != graph.Nodes.Count)
-            throw new InvalidOperationException(
-                "O grafo contém um ciclo.");
+            throw new InvalidOperationException("O grafo contém um ciclo.");
 
-        return results;
+        return new GraphExecutionResult(outputs, previews);
     }
 }

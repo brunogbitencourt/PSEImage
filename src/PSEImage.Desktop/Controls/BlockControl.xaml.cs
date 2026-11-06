@@ -1,24 +1,26 @@
-﻿
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using PSEImage.Engine.Nodes;
-using System.Windows.Media.Imaging;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using PSEImage.Engine.Nodes;
 
 namespace PSEImage.Desktop.Controls;
 
 public partial class BlockControl : UserControl
 {
     private readonly BlockNode _node;
+    private readonly Dictionary<string, Ellipse> _inputPorts = new();
+    private readonly Dictionary<string, Ellipse> _outputPorts = new();
 
     private bool _isDragging;
     private Point _mouseOffset;
 
     public BlockNode Node => _node;
 
-    public event Action<BlockControl>? InputSelected;
-    public event Action<BlockControl>? OutputSelected;
+    public event Action<BlockControl, string>? InputSelected;
+    public event Action<BlockControl, string>? OutputSelected;
     public event Action<BlockControl>? PositionChanged;
     public event Action<BlockControl>? NodeSelected;
 
@@ -27,54 +29,58 @@ public partial class BlockControl : UserControl
         InitializeComponent();
 
         _node = node;
+        TitleText.Text = node.Definition.DisplayName;
 
-        TitleText.Text = node.Type switch
+        foreach (var port in node.Definition.Inputs)
         {
-            BlockType.ImageInput => "Imagem",
-            BlockType.Brightness => "Brilho",
-            BlockType.Display => "Exibição",
-            _ => "Bloco"
-        };
+            var ellipse = CreatePort(Brushes.ForestGreen, port.Key);
+            ellipse.MouseLeftButtonDown += (_, e) =>
+            {
+                InputSelected?.Invoke(this, port.Key);
+                e.Handled = true;
+            };
+            InputPortsPanel.Children.Add(ellipse);
+            _inputPorts.Add(port.Key, ellipse);
+        }
 
-        if (node.Type == BlockType.Display)
-            OutputPort.Visibility = Visibility.Collapsed;
-
-        if (node.Type == BlockType.ImageInput)
-            InputPort.Visibility = Visibility.Collapsed;
+        foreach (var port in node.Definition.Outputs)
+        {
+            var ellipse = CreatePort(Brushes.DodgerBlue, port.Key);
+            ellipse.MouseLeftButtonDown += (_, e) =>
+            {
+                OutputSelected?.Invoke(this, port.Key);
+                e.Handled = true;
+            };
+            OutputPortsPanel.Children.Add(ellipse);
+            _outputPorts.Add(port.Key, ellipse);
+        }
     }
 
-    private void InputPort_Click(
-        object sender, MouseButtonEventArgs e)
+    private static Ellipse CreatePort(Brush fill, string key) => new()
     {
-        InputSelected?.Invoke(this);
-        e.Handled = true;
-    }
+        Width = 12,
+        Height = 12,
+        Fill = fill,
+        Stroke = Brushes.White,
+        StrokeThickness = 1,
+        Cursor = Cursors.Cross,
+        ToolTip = key,
+        Margin = new Thickness(0, 3, 0, 3)
+    };
 
-    private void OutputPort_Click(
-        object sender, MouseButtonEventArgs e)
+    public Point GetPortPosition(string portKey, PortDirection direction, Canvas canvas)
     {
-        OutputSelected?.Invoke(this);
-        e.Handled = true;
-    }
+        var ports = direction == PortDirection.Input ? _inputPorts : _outputPorts;
 
-    public Point GetInputPosition(Canvas canvas)
-    {
-        return InputPort.TranslatePoint(
-            new Point(InputPort.ActualWidth / 2,
-                      InputPort.ActualHeight / 2),
+        if (!ports.TryGetValue(portKey, out var port))
+            throw new ArgumentException($"Porta não encontrada: {portKey}.", nameof(portKey));
+
+        return port.TranslatePoint(
+            new Point(port.ActualWidth / 2, port.ActualHeight / 2),
             canvas);
     }
 
-    public Point GetOutputPosition(Canvas canvas)
-    {
-        return OutputPort.TranslatePoint(
-            new Point(OutputPort.ActualWidth / 2,
-                      OutputPort.ActualHeight / 2),
-            canvas);
-    }
-
-    private void BeginDrag(
-        object sender, MouseButtonEventArgs e)
+    private void BeginDrag(object sender, MouseButtonEventArgs e)
     {
         if (Parent is not Canvas)
             return;
@@ -84,12 +90,10 @@ public partial class BlockControl : UserControl
 
         _mouseOffset = e.GetPosition(this);
         _isDragging = CaptureMouse();
-
         e.Handled = _isDragging;
     }
 
-    private void MoveBlock(
-        object sender, MouseEventArgs e)
+    private void MoveBlock(object sender, MouseEventArgs e)
     {
         if (!_isDragging ||
             e.LeftButton != MouseButtonState.Pressed ||
@@ -98,17 +102,11 @@ public partial class BlockControl : UserControl
 
         Point position = e.GetPosition(canvas);
 
-        double maxX = Math.Max(
-            0, canvas.ActualWidth - ActualWidth);
+        double maxX = Math.Max(0, canvas.ActualWidth - ActualWidth);
+        double maxY = Math.Max(0, canvas.ActualHeight - ActualHeight);
 
-        double maxY = Math.Max(
-            0, canvas.ActualHeight - ActualHeight);
-
-        _node.X = Math.Clamp(
-            position.X - _mouseOffset.X, 0, maxX);
-
-        _node.Y = Math.Clamp(
-            position.Y - _mouseOffset.Y, 0, maxY);
+        _node.X = Math.Clamp(position.X - _mouseOffset.X, 0, maxX);
+        _node.Y = Math.Clamp(position.Y - _mouseOffset.Y, 0, maxY);
 
         Canvas.SetLeft(this, _node.X);
         Canvas.SetTop(this, _node.Y);
@@ -116,21 +114,17 @@ public partial class BlockControl : UserControl
         PositionChanged?.Invoke(this);
     }
 
-    private void EndDrag(
-        object sender, MouseButtonEventArgs e)
+    private void EndDrag(object sender, MouseButtonEventArgs e)
     {
         _isDragging = false;
         ReleaseMouseCapture();
-
         e.Handled = true;
     }
 
-    private void StopDrag(
-        object sender, MouseEventArgs e)
+    private void StopDrag(object sender, MouseEventArgs e)
     {
         _isDragging = false;
     }
-
 
     public void SetPreview(BitmapSource? bitmap)
     {
@@ -144,33 +138,15 @@ public partial class BlockControl : UserControl
         }
 
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
-
-        PreviewStatusText.Text =
-            $"{bitmap.PixelWidth} x {bitmap.PixelHeight}";
+        PreviewStatusText.Text = $"{bitmap.PixelWidth} x {bitmap.PixelHeight}";
     }
-
-
 
     public void SetSelected(bool isSelected)
     {
-        if (isSelected)
-        {
-            // Destaca o bloco selecionado.
-            BlockBorder.BorderBrush = Brushes.Orange;
-            BlockBorder.BorderThickness = new Thickness(3);
-        }
-        else
-        {
-            // Restaura a aparência original.
-            BlockBorder.BorderBrush =
-                new SolidColorBrush(
-                    Color.FromRgb(0x53, 0x8C, 0xE0)
-                );
+        BlockBorder.BorderBrush = isSelected
+            ? Brushes.Orange
+            : new SolidColorBrush(Color.FromRgb(0x53, 0x8C, 0xE0));
 
-            BlockBorder.BorderThickness =
-                new Thickness(1.5);
-        }
+        BlockBorder.BorderThickness = new Thickness(isSelected ? 3 : 1.5);
     }
-
-
 }

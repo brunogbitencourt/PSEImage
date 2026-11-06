@@ -37,10 +37,10 @@ public partial class BlockEditorWindow : Window
     private readonly Dictionary<Guid, string> _inputFileNames = new();
 
     // Resultados da última execução do grafo.
-    private IReadOnlyDictionary<Guid, ImageData>? _lastResults;
+    private GraphExecutionResult? _lastResults;
 
     // Bloco cuja saída foi selecionada para criar uma conexão.
-    private BlockControl? _selectedSource;
+    private (BlockControl Control, string Port)? _selectedSource;
 
     // Bloco selecionado no editor.
     private BlockControl? _selectedBlock;
@@ -116,13 +116,6 @@ public partial class BlockEditorWindow : Window
         var control = new BlockControl(node);
 
 
-        _selectedBlock?.SetSelected(false);
-
-        _selectedBlock = control;
-
-        _selectedBlock.SetSelected(true);
-
-
         // Associa os eventos do controle visual.
         control.NodeSelected += SelectNode;
         control.OutputSelected += OnOutputSelected;
@@ -137,6 +130,7 @@ public partial class BlockEditorWindow : Window
         Canvas.SetTop(control, node.Y);
 
         ClearProcessedPreviews();
+        SelectNode(control);
     }
 
     // ==========================================
@@ -145,9 +139,12 @@ public partial class BlockEditorWindow : Window
 
     private void SelectNode(BlockControl control)
     {
+        _selectedBlock?.SetSelected(false);
         _selectedBlock = control;
+        control.SetSelected(true);
 
         BlockNode node = control.Node;
+        var brightnessParameters = node.Parameters as BrightnessParameters;
 
         SelectedBlockText.Text = $"Bloco: {node.Type}";
 
@@ -156,8 +153,7 @@ public partial class BlockEditorWindow : Window
             node.Type == BlockType.ImageInput;
 
         // Habilita o slider apenas no bloco Brilho.
-        BrightnessSlider.IsEnabled =
-            node.Type == BlockType.Brightness;
+        BrightnessSlider.IsEnabled = brightnessParameters is not null;
 
         // Impede que ValueChanged seja interpretado
         // como uma alteração feita pelo usuário.
@@ -165,12 +161,10 @@ public partial class BlockEditorWindow : Window
 
         try
         {
-            if (node.Type == BlockType.Brightness)
+            if (brightnessParameters is not null)
             {
-                BrightnessSlider.Value = node.Brightness;
-
-                BrightnessText.Text =
-                    $"Brilho: {node.Brightness}";
+                BrightnessSlider.Value = brightnessParameters.Value;
+                BrightnessText.Text = $"Brilho: {brightnessParameters.Value}";
             }
             else
             {
@@ -211,17 +205,15 @@ public partial class BlockEditorWindow : Window
         if (_updatingProperties)
             return;
 
-        if (_selectedBlock?.Node.Type != BlockType.Brightness)
+        if (_selectedBlock?.Node.Parameters is not BrightnessParameters parameters)
             return;
 
         int brightness = (int)BrightnessSlider.Value;
 
-        // Evita processar quando o valor não mudou.
-        if (_selectedBlock.Node.Brightness == brightness)
+        if (parameters.Value == brightness)
             return;
 
-        // Atualiza o parâmetro do bloco selecionado.
-        _selectedBlock.Node.Brightness = brightness;
+        parameters.Value = brightness;
 
         BrightnessText.Text = $"Brilho: {brightness}";
 
@@ -329,7 +321,7 @@ public partial class BlockEditorWindow : Window
             );
 
             // Atualiza as imagens dentro de todos os blocos.
-            foreach (var result in _lastResults)
+            foreach (var result in _lastResults.NodePreviews)
             {
                 Guid nodeId = result.Key;
                 ImageData image = result.Value;
@@ -372,6 +364,8 @@ public partial class BlockEditorWindow : Window
         if (_selectedBlock is null)
             return;
 
+        _previewTimer.Stop();
+
         BlockControl control = _selectedBlock;
         Guid nodeId = control.Node.Id;
 
@@ -397,7 +391,7 @@ public partial class BlockEditorWindow : Window
 
         // Cancela uma conexão que estivesse sendo criada
         // a partir do bloco excluído.
-        if (_selectedSource?.Node.Id == nodeId)
+        if (_selectedSource?.Control.Node.Id == nodeId)
             _selectedSource = null;
 
         // Desassocia os eventos do controle.
@@ -452,7 +446,7 @@ public partial class BlockEditorWindow : Window
 
         // Primeiro tenta mostrar a saída processada.
         if (_lastResults is not null &&
-            _lastResults.TryGetValue(
+            _lastResults.NodePreviews.TryGetValue(
                 nodeId, out var result))
         {
             ResultPreview.Source =
@@ -496,34 +490,31 @@ public partial class BlockEditorWindow : Window
     // CRIAÇÃO DAS CONEXÕES
     // ==========================================
 
-    private void OnOutputSelected(BlockControl source)
+    private void OnOutputSelected(BlockControl source, string portKey)
     {
-        _selectedSource = source;
+        _selectedSource = (source, portKey);
 
         StatusText.Text =
             "Saída selecionada. Clique na entrada de outro bloco.";
     }
 
-    private void OnInputSelected(BlockControl target)
+    private void OnInputSelected(BlockControl target, string portKey)
     {
         if (_selectedSource is null)
         {
-            StatusText.Text =
-                "Selecione uma porta de saída primeiro.";
-
+            StatusText.Text = "Selecione uma porta de saída primeiro.";
             return;
         }
 
-        var source = _selectedSource;
-
+        var (source, sourcePort) = _selectedSource.Value;
         _selectedSource = null;
 
-        // Solicita ao grafo a criação da conexão.
+        // Cada conexao guarda quais portas foram selecionadas.
         bool connected = _graph.TryConnect(
             source.Node.Id,
-            "output",
+            sourcePort,
             target.Node.Id,
-            "input",
+            portKey,
             out string error
         );
 
@@ -565,36 +556,21 @@ public partial class BlockEditorWindow : Window
     // ==========================================
 
 
-    private bool IsGraphReady()
-    {
-        return _graph.Nodes.All(node =>
-        {
-            if (node.Type == BlockType.ImageInput)
-                return _inputImages.ContainsKey(node.Id);
-
-            int incomingConnections =
-                _graph.Connections.Count(c =>
-                    c.TargetNodeId == node.Id);
-
-            return incomingConnections == 1;
-        });
-    }
+    private bool IsGraphReady() =>
+        _executor.CanExecute(_graph, _inputImages, out _);
 
     private void ScheduleAutomaticExecution()
     {
         _previewTimer.Stop();
 
-        if (!IsGraphReady())
+        if (!_executor.CanExecute(_graph, _inputImages, out string error))
         {
-            StatusText.Text =
-                "Fluxo incompleto. Conecte os blocos " +
-                "e carregue as imagens necessárias.";
+            StatusText.Text = error;
             return;
         }
 
         _previewTimer.Start();
     }
-
 
     private void OnPositionChanged(BlockControl control)
     {
@@ -630,11 +606,11 @@ public partial class BlockEditorWindow : Window
             _controls[connection.TargetNodeId];
 
         // Coordenadas das portas no Canvas.
-        Point start =
-            source.GetOutputPosition(EditorCanvas);
+        Point start = source.GetPortPosition(
+            connection.SourcePort, PortDirection.Output, EditorCanvas);
 
-        Point end =
-            target.GetInputPosition(EditorCanvas);
+        Point end = target.GetPortPosition(
+            connection.TargetPort, PortDirection.Input, EditorCanvas);
 
         // Distância usada para controlar a curvatura.
         double distance = Math.Max(

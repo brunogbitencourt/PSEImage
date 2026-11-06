@@ -1,4 +1,4 @@
-﻿namespace PSEImage.Engine.Nodes;
+namespace PSEImage.Engine.Nodes;
 
 public enum BlockType
 {
@@ -10,18 +10,24 @@ public enum BlockType
 public sealed class BlockNode
 {
     public Guid Id { get; } = Guid.NewGuid();
-
     public BlockType Type { get; }
+    public BlockDefinition Definition { get; }
+    public IBlockParameters Parameters { get; }
 
     public double X { get; set; }
     public double Y { get; set; }
 
-    public int Brightness { get; set; } = 0;
-
     public BlockNode(BlockType type, double x, double y)
     {
+        Definition = BlockCatalog.Get(type);
         Type = type;
         X = x;
         Y = y;
+        Parameters = Definition.CreateParameters();
     }
+
+    public T GetParameters<T>() where T : class, IBlockParameters =>
+        Parameters as T ??
+        throw new InvalidOperationException(
+            $"Os parâmetros de {Type} não são do tipo {typeof(T).Name}.");
 }

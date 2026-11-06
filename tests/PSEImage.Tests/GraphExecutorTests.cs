@@ -17,11 +17,8 @@ public class GraphExecutorTests
         var display = new BlockNode(
             BlockType.Display, 400, 0);
 
-        var brightness = new BlockNode(
-            BlockType.Brightness, 200, 0)
-        {
-            Brightness = 40
-        };
+        var brightness = new BlockNode(BlockType.Brightness, 200, 0);
+        brightness.GetParameters<BrightnessParameters>().Value = 40;
 
         var imageNode = new BlockNode(
             BlockType.ImageInput, 0, 0);
@@ -63,8 +60,11 @@ public class GraphExecutorTests
         // 100 + 40 = 140
         Assert.Equal(
             140,
-            results[display.Id].GetPixel(0, 0)
+            results.NodePreviews[display.Id].GetPixel(0, 0)
         );
+
+        // O resultado pode ser consultado pela porta ou pela previa.
+        Assert.Equal(140, results.GetOutput(brightness.Id, "output").GetPixel(0, 0));
 
         // A imagem original deve permanecer intacta.
         Assert.Equal(100, image.GetPixel(0, 0));

@@ -1,4 +1,3 @@
-﻿
 <UserControl x:Class="PSEImage.Desktop.Controls.BlockControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,7 +8,6 @@
     MouseLeftButtonUp="EndDrag"
     Focusable="True"
     LostMouseCapture="StopDrag">
-    
 
     <Grid>
         <Border x:Name="BlockBorder"
@@ -17,19 +15,15 @@
                 BorderBrush="#538CE0"
                 BorderThickness="1.5"
                 CornerRadius="8">
-
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="32"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="22"/>
                 </Grid.RowDefinitions>
-
-                <!-- Título do bloco -->
                 <Border Grid.Row="0"
                         Background="#344A68"
                         CornerRadius="7,7,0,0">
-
                     <TextBlock x:Name="TitleText"
                                Text="Bloco"
                                Foreground="White"
@@ -37,18 +31,13 @@
                                VerticalAlignment="Center"
                                Margin="12,0"/>
                 </Border>
-
-                <!-- Área de pré-visualização -->
                 <Border Grid.Row="1"
                         Margin="14,7,14,3"
                         Background="#162131"
                         CornerRadius="4"
                         ClipToBounds="True">
-
                     <Grid>
-                        <Image x:Name="NodePreview"
-                               Stretch="Uniform"/>
-
+                        <Image x:Name="NodePreview" Stretch="Uniform"/>
                         <TextBlock x:Name="PreviewPlaceholder"
                                    Text="Sem imagem"
                                    Foreground="#A7B8CC"
@@ -57,7 +46,6 @@
                                    FontSize="11"/>
                     </Grid>
                 </Border>
-
                 <TextBlock x:Name="PreviewStatusText"
                            Grid.Row="2"
                            Text="Aguardando imagem"
@@ -68,30 +56,16 @@
             </Grid>
         </Border>
 
-        <!-- Entrada -->
-        <Ellipse x:Name="InputPort"
-                 Width="12"
-                 Height="12"
-                 Fill="#16A34A"
-                 Stroke="White"
-                 StrokeThickness="1"
-                 HorizontalAlignment="Left"
-                 VerticalAlignment="Center"
-                 Margin="2,0,0,0"
-                 Cursor="Cross"
-                 MouseLeftButtonDown="InputPort_Click"/>
+        <!-- As portas sao geradas a partir da definicao logica do bloco.
+             Uma operacao futura podera ter varias entradas ou saidas. -->
+        <StackPanel x:Name="InputPortsPanel"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Margin="2,0,0,0"/>
 
-        <!-- Saída -->
-        <Ellipse x:Name="OutputPort"
-                 Width="12"
-                 Height="12"
-                 Fill="#3B82F6"
-                 Stroke="White"
-                 StrokeThickness="1"
-                 HorizontalAlignment="Right"
-                 VerticalAlignment="Center"
-                 Margin="0,0,2,0"
-                 Cursor="Cross"
-                 MouseLeftButtonDown="OutputPort_Click"/>
+        <StackPanel x:Name="OutputPortsPanel"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Margin="0,0,2,0"/>
     </Grid>
 </UserControl>

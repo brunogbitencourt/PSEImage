@@ -1,0 +1,37 @@
+namespace PSEImage.Engine.Nodes;
+
+// Fonte unica para as portas e parametros disponiveis em cada tipo de bloco.
+// Um futuro bloco com duas entradas precisara apenas declarar duas portas aqui
+// e registrar um processador, sem alterar o executor ou o modelo de conexoes.
+public static class BlockCatalog
+{
+    private static readonly IReadOnlyDictionary<BlockType, BlockDefinition> Definitions =
+        new Dictionary<BlockType, BlockDefinition>
+        {
+            [BlockType.ImageInput] = new(
+                BlockType.ImageInput,
+                "Imagem",
+                Array.Empty<BlockPort>(),
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new EmptyParameters()),
+
+            [BlockType.Brightness] = new(
+                BlockType.Brightness,
+                "Brilho",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new BrightnessParameters()),
+
+            [BlockType.Display] = new(
+                BlockType.Display,
+                "Exibição",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                Array.Empty<BlockPort>(),
+                () => new EmptyParameters())
+        };
+
+    public static BlockDefinition Get(BlockType type) =>
+        Definitions.TryGetValue(type, out var definition)
+            ? definition
+            : throw new NotSupportedException($"Tipo de bloco não registrado: {type}.");
+}
