@@ -15,7 +15,8 @@ public sealed class GraphExecutor
             new IBlockProcessor[]
             {
                 new BrightnessBlockProcessor(),
-                new DisplayBlockProcessor()
+                new DisplayBlockProcessor(),
+                new ComplementBlockProcessor()
             };
 
         _processors = implementations.ToDictionary(p => p.Type);

@@ -27,7 +27,22 @@ public static class BlockCatalog
                 "Exibição",
                 new[] { new BlockPort("input", PortDirection.Input) },
                 Array.Empty<BlockPort>(),
+                () => new EmptyParameters()),
+
+
+            [BlockType.Complement] = new(
+                BlockType.Complement,
+                "Complemento",
+                new[]
+                {
+                    new BlockPort("input", PortDirection.Input)
+                },
+                new[]
+                {
+                    new BlockPort("output", PortDirection.Output)
+                },
                 () => new EmptyParameters())
+
         };
 
     public static BlockDefinition Get(BlockType type) =>

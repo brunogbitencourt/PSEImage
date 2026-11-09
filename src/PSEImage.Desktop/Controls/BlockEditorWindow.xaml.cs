@@ -676,4 +676,11 @@ public partial class BlockEditorWindow : Window
         RemoveSelectedBlock();
     }
 
+    private void AddComplement_Click(
+    object sender,
+    RoutedEventArgs e)
+    {
+        AddNode(BlockType.Complement);
+    }
+
 }

@@ -4,7 +4,8 @@ public enum BlockType
 {
     ImageInput,
     Brightness,
-    Display
+    Display,
+    Complement
 }
 
 public sealed class BlockNode
