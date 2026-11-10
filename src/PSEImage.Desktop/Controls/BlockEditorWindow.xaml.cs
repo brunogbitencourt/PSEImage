@@ -55,6 +55,19 @@ public partial class BlockEditorWindow : Window
         Interval = TimeSpan.FromMilliseconds(300)
     };
 
+    // O grafo armazena coordenadas no espaço lógico do Canvas.
+    // O zoom altera apenas a apresentação, sem modificar BlockNode.X/Y.
+    private const double MinWorkspaceZoom = 0.40;
+    private const double MaxWorkspaceZoom = 2.00;
+    private const double WorkspaceZoomStep = 1.20;
+
+    private double _workspaceZoom = 1.0;
+
+    private bool _isPanningWorkspace;
+    private Point _panStartPoint;
+    private double _panStartHorizontalOffset;
+    private double _panStartVerticalOffset;
+
     // ==========================================
     // CONSTRUTOR
     // ==========================================
@@ -586,6 +599,151 @@ public partial class BlockEditorWindow : Window
             "Conexão criada com sucesso!";
 
         ScheduleAutomaticExecution();
+    }
+
+    // ==========================================
+    // NAVEGAÇÃO DA ÁREA DE TRABALHO
+    // ==========================================
+
+    private void ZoomIn_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeWorkspaceZoom(_workspaceZoom * WorkspaceZoomStep);
+    }
+
+    private void ZoomOut_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeWorkspaceZoom(_workspaceZoom / WorkspaceZoomStep);
+    }
+
+    private void ZoomReset_Click(object sender, RoutedEventArgs e)
+    {
+        ChangeWorkspaceZoom(1.0);
+    }
+
+    private void WorkspaceScrollViewer_PreviewMouseWheel(
+        object sender, MouseWheelEventArgs e)
+    {
+        // A roda sem Ctrl continua sendo a rolagem padrão do ScrollViewer.
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != ModifierKeys.Control)
+            return;
+
+        double factor = e.Delta > 0
+            ? WorkspaceZoomStep
+            : 1.0 / WorkspaceZoomStep;
+
+        ChangeWorkspaceZoom(
+            _workspaceZoom * factor,
+            e.GetPosition(WorkspaceScrollViewer));
+
+        e.Handled = true;
+    }
+
+    private void ChangeWorkspaceZoom(double requestedZoom, Point? anchor = null)
+    {
+        double newZoom = Math.Clamp(
+            requestedZoom, MinWorkspaceZoom, MaxWorkspaceZoom);
+
+        if (Math.Abs(newZoom - _workspaceZoom) < 0.0001)
+            return;
+
+        // O ponto sob o cursor (ou o centro da área visível)
+        // deve permanecer aproximadamente no mesmo lugar após o zoom.
+        Point viewportPoint = anchor ?? new Point(
+            WorkspaceScrollViewer.ViewportWidth / 2,
+            WorkspaceScrollViewer.ViewportHeight / 2);
+
+        double x = Math.Clamp(
+            viewportPoint.X, 0, WorkspaceScrollViewer.ViewportWidth);
+        double y = Math.Clamp(
+            viewportPoint.Y, 0, WorkspaceScrollViewer.ViewportHeight);
+
+        double horizontalOffset = WorkspaceScrollViewer.HorizontalOffset;
+        double verticalOffset = WorkspaceScrollViewer.VerticalOffset;
+
+        double ratio = newZoom / _workspaceZoom;
+        _workspaceZoom = newZoom;
+
+        WorkspaceScaleTransform.ScaleX = newZoom;
+        WorkspaceScaleTransform.ScaleY = newZoom;
+        ZoomLevelText.Text = $"{newZoom * 100:0}%";
+
+        // LayoutTransform muda o tamanho rolável. Atualizamos o layout
+        // antes de restaurar o ponto de referência na viewport.
+        WorkspaceScrollViewer.UpdateLayout();
+
+        WorkspaceScrollViewer.ScrollToHorizontalOffset(
+            (horizontalOffset + x) * ratio - x);
+
+        WorkspaceScrollViewer.ScrollToVerticalOffset(
+            (verticalOffset + y) * ratio - y);
+    }
+
+    private void WorkspaceScrollViewer_PreviewMouseDown(
+        object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Middle)
+            return;
+
+        _panStartPoint = e.GetPosition(WorkspaceScrollViewer);
+        _panStartHorizontalOffset = WorkspaceScrollViewer.HorizontalOffset;
+        _panStartVerticalOffset = WorkspaceScrollViewer.VerticalOffset;
+
+        _isPanningWorkspace = WorkspaceScrollViewer.CaptureMouse();
+
+        if (_isPanningWorkspace)
+        {
+            WorkspaceScrollViewer.Cursor = Cursors.SizeAll;
+            e.Handled = true;
+        }
+    }
+
+    private void WorkspaceScrollViewer_PreviewMouseMove(
+        object sender, MouseEventArgs e)
+    {
+        if (!_isPanningWorkspace)
+            return;
+
+        if (e.MiddleButton != MouseButtonState.Pressed)
+        {
+            StopWorkspacePanning();
+            return;
+        }
+
+        Point current = e.GetPosition(WorkspaceScrollViewer);
+
+        WorkspaceScrollViewer.ScrollToHorizontalOffset(
+            _panStartHorizontalOffset + _panStartPoint.X - current.X);
+
+        WorkspaceScrollViewer.ScrollToVerticalOffset(
+            _panStartVerticalOffset + _panStartPoint.Y - current.Y);
+
+        e.Handled = true;
+    }
+
+    private void WorkspaceScrollViewer_PreviewMouseUp(
+        object sender, MouseButtonEventArgs e)
+    {
+        if (!_isPanningWorkspace || e.ChangedButton != MouseButton.Middle)
+            return;
+
+        StopWorkspacePanning();
+        e.Handled = true;
+    }
+
+    private void WorkspaceScrollViewer_LostMouseCapture(
+        object sender, MouseEventArgs e)
+    {
+        _isPanningWorkspace = false;
+        WorkspaceScrollViewer.Cursor = null;
+    }
+
+    private void StopWorkspacePanning()
+    {
+        _isPanningWorkspace = false;
+        WorkspaceScrollViewer.Cursor = null;
+
+        if (WorkspaceScrollViewer.IsMouseCaptured)
+            WorkspaceScrollViewer.ReleaseMouseCapture();
     }
 
     // ==========================================

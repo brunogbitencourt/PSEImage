@@ -57,17 +57,109 @@
         Foreground="#991B1B"/>
 		</StackPanel>
 
-    <!-- Espaço de trabalho -->
-    <Border Grid.Column="1"
-            BorderBrush="#CBD5E1"
-            BorderThickness="1"
-            Margin="5">
+    <!-- Espaço de trabalho com zoom e rolagem independentes do grafo. -->
+    <Grid Grid.Column="1" Margin="5">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+      </Grid.RowDefinitions>
 
-      <Canvas x:Name="EditorCanvas"
-              Background="#F8FAFC"
-              ClipToBounds="True"
-              SizeChanged="EditorCanvas_SizeChanged"/>
-    </Border>
+      <Border Grid.Row="0"
+              Background="#F1F5F9"
+              BorderBrush="#CBD5E1"
+              BorderThickness="1"
+              Padding="8,6">
+        <DockPanel LastChildFill="True">
+          <StackPanel DockPanel.Dock="Right"
+                      Orientation="Horizontal"
+                      VerticalAlignment="Center">
+            <Button Content="−"
+                    Click="ZoomOut_Click"
+                    Width="30"
+                    Height="27"
+                    ToolTip="Diminuir zoom"/>
+            <TextBlock x:Name="ZoomLevelText"
+                       Text="100%"
+                       Width="50"
+                       TextAlignment="Center"
+                       VerticalAlignment="Center"
+                       FontWeight="SemiBold"
+                       FontSize="12"/>
+            <Button Content="+"
+                    Click="ZoomIn_Click"
+                    Width="30"
+                    Height="27"
+                    ToolTip="Aumentar zoom"/>
+            <Button Content="100%"
+                    Click="ZoomReset_Click"
+                    Margin="6,0,0,0"
+                    Padding="7,0"
+                    Height="27"
+                    ToolTip="Restaurar zoom original"/>
+          </StackPanel>
+          <TextBlock Text="Ctrl + roda: zoom | Botão do meio: mover"
+                     FontSize="11"
+                     Foreground="#475569"
+                     VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"
+                     Margin="0,0,8,0"/>
+        </DockPanel>
+      </Border>
+
+      <Border Grid.Row="1"
+              BorderBrush="#CBD5E1"
+              BorderThickness="1">
+        <ScrollViewer x:Name="WorkspaceScrollViewer"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto"
+                      PanningMode="None"
+                      PreviewMouseWheel="WorkspaceScrollViewer_PreviewMouseWheel"
+                      PreviewMouseDown="WorkspaceScrollViewer_PreviewMouseDown"
+                      PreviewMouseMove="WorkspaceScrollViewer_PreviewMouseMove"
+                      PreviewMouseUp="WorkspaceScrollViewer_PreviewMouseUp"
+                      LostMouseCapture="WorkspaceScrollViewer_LostMouseCapture">
+
+          <!-- A escala afeta o Canvas inteiro, inclusive conexões. -->
+          <Canvas x:Name="EditorCanvas"
+                  Width="4000"
+                  Height="2500"
+                  ClipToBounds="True"
+                  SizeChanged="EditorCanvas_SizeChanged">
+            <Canvas.LayoutTransform>
+              <ScaleTransform x:Name="WorkspaceScaleTransform"
+                              ScaleX="1"
+                              ScaleY="1"/>
+            </Canvas.LayoutTransform>
+
+            <Canvas.Background>
+              <DrawingBrush TileMode="Tile"
+                            Viewbox="0,0,24,24"
+                            ViewboxUnits="Absolute"
+                            Viewport="0,0,24,24"
+                            ViewportUnits="Absolute"
+                            Stretch="Fill">
+                <DrawingBrush.Drawing>
+                  <DrawingGroup>
+                    <GeometryDrawing Brush="#F8FAFC">
+                      <GeometryDrawing.Geometry>
+                        <RectangleGeometry Rect="0,0,24,24"/>
+                      </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#CBD5E1">
+                      <GeometryDrawing.Geometry>
+                        <EllipseGeometry Center="12,12"
+                                         RadiusX="1"
+                                         RadiusY="1"/>
+                      </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                  </DrawingGroup>
+                </DrawingBrush.Drawing>
+              </DrawingBrush>
+            </Canvas.Background>
+          </Canvas>
+        </ScrollViewer>
+      </Border>
+    </Grid>
 
     <!-- Propriedades e visualização -->
     <ScrollViewer Grid.Column="2"
