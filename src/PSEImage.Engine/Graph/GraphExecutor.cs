@@ -16,7 +16,8 @@ public sealed class GraphExecutor
             {
                 new BrightnessBlockProcessor(),
                 new DisplayBlockProcessor(),
-                new ComplementBlockProcessor()
+                new ComplementBlockProcessor(),
+                new OtsuBlockProcessor()
             };
 
         _processors = implementations.ToDictionary(p => p.Type);
@@ -91,6 +92,7 @@ public sealed class GraphExecutor
         var outputs =
             new Dictionary<Guid, IReadOnlyDictionary<string, ImageData>>();
         var previews = new Dictionary<Guid, ImageData>();
+        var diagnostics = new Dictionary<Guid, object>();
         int processedCount = 0;
 
         while (ready.Count > 0)
@@ -118,7 +120,13 @@ public sealed class GraphExecutor
                         outputs[edge.SourceNodeId][edge.SourcePort]);
                 }
 
-                nodeOutputs = _processors[node.Type].Process(node, inputs);
+                var processing = _processors[node.Type].ProcessWithDiagnostics(
+                    node, inputs);
+
+                nodeOutputs = processing.Outputs;
+
+                if (processing.Diagnostic is not null)
+                    diagnostics[node.Id] = processing.Diagnostic;
 
                 // A implementacao deve entregar exatamente as portas
                 // declaradas no catalogo.
@@ -157,6 +165,6 @@ public sealed class GraphExecutor
         if (processedCount != graph.Nodes.Count)
             throw new InvalidOperationException("O grafo contém um ciclo.");
 
-        return new GraphExecutionResult(outputs, previews);
+        return new GraphExecutionResult(outputs, previews, diagnostics);
     }
 }

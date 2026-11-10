@@ -8,6 +8,7 @@ using PSEImage.Desktop.Imaging;
 using PSEImage.Engine.Graph;
 using PSEImage.Engine.Nodes;
 using PSEImage.Processing.Imaging;
+using PSEImage.Processing.Operations;
 using ShapePath = System.Windows.Shapes.Path;
 using System.Windows.Threading;
 using System.Windows.Input;
@@ -96,6 +97,12 @@ public partial class BlockEditorWindow : Window
         object sender, RoutedEventArgs e)
     {
         AddNode(BlockType.Display);
+    }
+
+    private void AddOtsu_Click(
+        object sender, RoutedEventArgs e)
+    {
+        AddNode(BlockType.Otsu);
     }
 
     private void AddNode(BlockType type)
@@ -330,6 +337,15 @@ public partial class BlockEditorWindow : Window
                     WpfImageAdapter.ToBitmapSource(image);
 
                 _controls[nodeId].SetPreview(bitmap);
+
+                if (_lastResults.TryGetDiagnostic<OtsuResult>(
+                    nodeId, out var otsuResult))
+                {
+                    _controls[nodeId].SetStatus(
+                        otsuResult!.HasValidThreshold
+                            ? $"Limiar: {otsuResult.Threshold}"
+                            : "Imagem uniforme");
+                }
             }
 
             // Ao clicar no botão, selecionamos o Display.
@@ -438,11 +454,32 @@ public partial class BlockEditorWindow : Window
     private void RefreshPreview()
     {
         ResultPreview.Source = null;
+        OtsuDiagnosticsPanel.Visibility = Visibility.Collapsed;
+        OtsuHistogram.Clear();
 
         if (_selectedBlock is null)
             return;
 
         Guid nodeId = _selectedBlock.Node.Id;
+
+        // A imagem binária percorre o grafo normalmente.
+        // Histograma e limiar são somente dados de diagnóstico.
+        if (_selectedBlock.Node.Type == BlockType.Otsu &&
+            _lastResults is not null &&
+            _lastResults.TryGetDiagnostic<OtsuResult>(
+                nodeId, out var otsuResult))
+        {
+            OtsuThresholdText.Text = otsuResult!.HasValidThreshold
+                ? $"Limiar calculado: {otsuResult.Threshold}"
+                : "Limiar indefinido (imagem uniforme)";
+
+            OtsuHistogram.SetHistogram(
+                otsuResult.Histogram,
+                otsuResult.Threshold,
+                otsuResult.HasValidThreshold);
+
+            OtsuDiagnosticsPanel.Visibility = Visibility.Visible;
+        }
 
         // Primeiro tenta mostrar a saída processada.
         if (_lastResults is not null &&

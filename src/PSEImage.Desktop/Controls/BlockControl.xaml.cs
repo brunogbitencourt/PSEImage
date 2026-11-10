@@ -141,6 +141,11 @@ public partial class BlockControl : UserControl
         PreviewStatusText.Text = $"{bitmap.PixelWidth} x {bitmap.PixelHeight}";
     }
 
+    public void SetStatus(string status)
+    {
+        PreviewStatusText.Text = status;
+    }
+
     public void SetSelected(bool isSelected)
     {
         BlockBorder.BorderBrush = isSelected

@@ -12,4 +12,11 @@ public interface IBlockProcessor
     IReadOnlyDictionary<string, ImageData> Process(
         BlockNode node,
         IReadOnlyDictionary<string, ImageData> inputs);
+
+    // Compatibilidade: filtros existentes retornam somente imagens.
+    // Processadores com análise podem sobrescrever esse método.
+    BlockProcessingResult ProcessWithDiagnostics(
+        BlockNode node,
+        IReadOnlyDictionary<string, ImageData> inputs) =>
+        new(Process(node, inputs));
 }

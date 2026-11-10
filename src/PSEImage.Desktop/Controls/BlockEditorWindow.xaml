@@ -1,6 +1,7 @@
 ﻿<Window x:Class="PSEImage.Desktop.BlockEditorWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:PSEImage.Desktop.Controls"
     Title="PSE-Image - Editor de Blocos"
     Width="1250"
     Height="720"
@@ -39,6 +40,11 @@
         Margin="0,0,0,10"/>
 
 
+      <Button Content="+ Otsu"
+              Click="AddOtsu_Click"
+              Padding="10"
+              Margin="0,0,0,10"/>
+
 		<Button Content="+ Exibição"
                 Click="AddDisplay_Click"
                 Padding="10"/>
@@ -64,7 +70,11 @@
     </Border>
 
     <!-- Propriedades e visualização -->
-    <StackPanel Grid.Column="2" Margin="12,5">
+    <ScrollViewer Grid.Column="2"
+                  Margin="12,5"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+      <StackPanel>
 
       <TextBlock Text="Propriedades"
                  FontSize="17"
@@ -120,11 +130,25 @@
                Stretch="Uniform"/>
       </Border>
 
+      <StackPanel x:Name="OtsuDiagnosticsPanel"
+                  Visibility="Collapsed"
+                  Margin="0,14,0,0">
+        <TextBlock Text="Histograma da imagem de entrada"
+                   FontWeight="Bold"
+                   Margin="0,0,0,6"/>
+        <TextBlock x:Name="OtsuThresholdText"
+                   Foreground="#B91C1C"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,8"/>
+        <controls:OtsuHistogramControl x:Name="OtsuHistogram"/>
+      </StackPanel>
+
       <TextBlock x:Name="StatusText"
                  Text="Selecione um bloco."
                  TextWrapping="Wrap"
                  Margin="0,15,0,0"
                  Foreground="#334155"/>
-    </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </Window>

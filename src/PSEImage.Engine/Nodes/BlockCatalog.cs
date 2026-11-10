@@ -41,8 +41,14 @@ public static class BlockCatalog
                 {
                     new BlockPort("output", PortDirection.Output)
                 },
-                () => new EmptyParameters())
+                () => new EmptyParameters()),
 
+            [BlockType.Otsu] = new(
+                BlockType.Otsu,
+                "Otsu",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new EmptyParameters())
         };
 
     public static BlockDefinition Get(BlockType type) =>
