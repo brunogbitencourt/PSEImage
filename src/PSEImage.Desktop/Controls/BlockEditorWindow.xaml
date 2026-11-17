@@ -44,8 +44,13 @@
               Click="AddOtsu_Click"
               Padding="10"
               Margin="0,0,0,10"/>
+	  
+	  <Button Content="+ Diferença"
+        Click="AddImageDifference_Click"
+        Padding="10"
+        Margin="0,0,0,10"/>
 
-		<Button Content="+ Exibição"
+			<Button Content="+ Exibição"
                 Click="AddDisplay_Click"
                 Padding="10"/>
 
@@ -204,7 +209,37 @@
               ValueChanged="BrightnessSlider_ValueChanged"
               Margin="0,0,0,20"/>
 
-      <Button Content="Executar fluxo"
+
+				<!-- Propriedades do bloco Diferença -->
+				<StackPanel x:Name="DifferenceOptionsPanel"
+            Visibility="Collapsed"
+            Margin="0,0,0,20">
+
+					<TextBlock Text="Operação entre imagens"
+               FontWeight="SemiBold"
+               Margin="0,0,0,8"/>
+
+					<ComboBox x:Name="DifferenceModeComboBox"
+              SelectedIndex="0"
+              SelectionChanged="DifferenceModeComboBox_SelectionChanged"
+              Padding="6">
+
+						<ComboBoxItem Content="Diferença absoluta"/>
+
+						<ComboBoxItem Content="Subtração saturada"/>
+
+					</ComboBox>
+
+					<TextBlock Text="A ordem das entradas influencia a subtração saturada."
+               FontSize="11"
+               Foreground="#64748B"
+               TextWrapping="Wrap"
+               Margin="0,8,0,0"/>
+
+				</StackPanel>
+
+
+				<Button Content="Executar fluxo"
               Click="ExecuteGraph_Click"
               Padding="12"
               Margin="0,0,0,15"/>

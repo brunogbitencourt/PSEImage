@@ -2,10 +2,6 @@ using PSEImage.Processing.Imaging;
 
 namespace PSEImage.Processing.Operations;
 
-/// <summary>
-/// Segmentação global de Otsu, implementada sem bibliotecas de processamento.
-/// Em caso de imagem uniforme, adota-se a saída totalmente preta.
-/// </summary>
 public sealed class OtsuMethod
 {
     public ImageData Apply(ImageData input) => Analyze(input).Image;
@@ -16,6 +12,7 @@ public sealed class OtsuMethod
 
         int[] histogram = new int[256];
 
+        // Monta o histograma da imagem
         for (int y = 0; y < input.Height; y++)
         {
             for (int x = 0; x < input.Width; x++)

@@ -1,3 +1,5 @@
+using static PSEImage.Engine.Nodes.ImageDifferenceoParameters;
+
 namespace PSEImage.Engine.Nodes;
 
 // Fonte unica para as portas e parametros disponiveis em cada tipo de bloco.
@@ -48,7 +50,21 @@ public static class BlockCatalog
                 "Otsu",
                 new[] { new BlockPort("input", PortDirection.Input) },
                 new[] { new BlockPort("output", PortDirection.Output) },
-                () => new EmptyParameters())
+                () => new EmptyParameters()),
+
+            [BlockType.ImageDifference] = new(
+                BlockType.ImageDifference,
+                "Diferença entre imagens",
+                new[]
+                {
+                    new BlockPort("inputA", PortDirection.Input),
+                    new BlockPort("inputB", PortDirection.Input)
+                },
+                new[]
+                {
+                    new BlockPort("output", PortDirection.Output)
+                },
+                () => new DifferenceParameters()),
         };
 
     public static BlockDefinition Get(BlockType type) =>

@@ -6,7 +6,8 @@ public enum BlockType
     Brightness,
     Display,
     Complement,
-    Otsu
+    Otsu,
+    ImageDifference
 }
 
 public sealed class BlockNode

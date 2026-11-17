@@ -17,7 +17,8 @@ public sealed class GraphExecutor
                 new BrightnessBlockProcessor(),
                 new DisplayBlockProcessor(),
                 new ComplementBlockProcessor(),
-                new OtsuBlockProcessor()
+                new OtsuBlockProcessor(),
+                new ImageDifferenceBlockProcessor()
             };
 
         _processors = implementations.ToDictionary(p => p.Type);

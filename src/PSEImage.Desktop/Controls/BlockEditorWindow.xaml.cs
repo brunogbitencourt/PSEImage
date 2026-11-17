@@ -1,7 +1,4 @@
 ﻿
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using Microsoft.Win32;
 using PSEImage.Desktop.Controls;
 using PSEImage.Desktop.Imaging;
@@ -9,10 +6,14 @@ using PSEImage.Engine.Graph;
 using PSEImage.Engine.Nodes;
 using PSEImage.Processing.Imaging;
 using PSEImage.Processing.Operations;
-using ShapePath = System.Windows.Shapes.Path;
-using System.Windows.Threading;
-using System.Windows.Input;
+using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using static PSEImage.Engine.Nodes.ImageDifferenceoParameters;
+using ShapePath = System.Windows.Shapes.Path;
 
 namespace PSEImage.Desktop;
 
@@ -177,24 +178,45 @@ public partial class BlockEditorWindow : Window
 
         // Impede que ValueChanged seja interpretado
         // como uma alteração feita pelo usuário.
+
         _updatingProperties = true;
 
         try
         {
+            // Propriedades do brilho.
             if (brightnessParameters is not null)
             {
                 BrightnessSlider.Value = brightnessParameters.Value;
-                BrightnessText.Text = $"Brilho: {brightnessParameters.Value}";
+                BrightnessText.Text =
+                    $"Brilho: {brightnessParameters.Value}";
             }
             else
             {
                 BrightnessText.Text = "Brilho: —";
+            }
+
+            // Propriedades da diferença entre imagens.
+            if (node.Parameters is DifferenceParameters difference)
+            {
+                DifferenceOptionsPanel.Visibility =
+                    Visibility.Visible;
+
+                DifferenceModeComboBox.SelectedIndex =
+                    difference.Mode == DifferenceMode.Absolute
+                        ? 0
+                        : 1;
+            }
+            else
+            {
+                DifferenceOptionsPanel.Visibility =
+                    Visibility.Collapsed;
             }
         }
         finally
         {
             _updatingProperties = false;
         }
+
 
         // Mostra o nome do arquivo associado ao nó.
         if (node.Type == BlockType.ImageInput)
@@ -212,6 +234,45 @@ public partial class BlockEditorWindow : Window
 
         RefreshPreview();
     }
+
+
+    private void DifferenceModeComboBox_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
+    {
+        if (_updatingProperties)
+            return;
+
+        if (_selectedBlock?.Node.Parameters
+            is not DifferenceParameters parameters)
+        {
+            return;
+        }
+
+        if (DifferenceModeComboBox.SelectedIndex < 0)
+            return;
+
+        DifferenceMode selectedMode =
+            DifferenceModeComboBox.SelectedIndex switch
+            {
+                0 => DifferenceMode.Absolute,
+                1 => DifferenceMode.Saturated,
+
+                _ => throw new NotSupportedException()
+            };
+
+        if (parameters.Mode == selectedMode)
+            return;
+
+        parameters.Mode = selectedMode;
+
+        // Invalida resultados anteriores.
+        ClearProcessedPreviews();
+
+        // Agenda o recálculo do grafo.
+        ScheduleAutomaticExecution();
+    }
+
 
     // ==========================================
     // SLIDER DE BRILHO
@@ -387,6 +448,13 @@ public partial class BlockEditorWindow : Window
         }
     }
 
+    private void AddImageDifference_Click(
+    object sender,
+    RoutedEventArgs e)
+    {
+        AddNode(BlockType.ImageDifference);
+    }
+
 
     private void RemoveSelectedBlock()
     {
@@ -451,7 +519,7 @@ public partial class BlockEditorWindow : Window
 
         BrightnessText.Text = "Brilho: —";
         SourceFileText.Text = "";
-
+        DifferenceOptionsPanel.Visibility = Visibility.Collapsed;
         ResultPreview.Source = null;
 
         StatusText.Text =
