@@ -251,17 +251,6 @@ resultado esperado é preto; Complemento resulta em 127.
 **Esperado:** suavização de detalhes em Média/Gaussiano; contornos  
 e mudanças locais evidenciados pelo Laplaciano.  
 
-## Sequência sugerida para o vídeo (4 a 5 minutos)
-
-1. **t13.png:** carregar imagem RGB e mostrar conversão para cinza.
-2. **t1.png:** demonstrar brilho e complemento.
-3. **t3.png** (referência **t2.png**): Mediana versus Média.
-4. **t4.png:** demonstrar o Laplaciano realçando bordas.
-5. **t6.png:** executar Otsu e depois erosão ou dilatação.
-6. **t9.png:** comparar a dilatação com elementos em Cruz e Quadrado.
-7. **t15.png** e **t16.png:** mostrar diferença absoluta e saturada.
-8. **Gravação PNG:** salvar uma saída do grafo e abrir o arquivo gerado.
-
 ## Observações técnicas
 
 - Os presets de convolução possuem seus próprios coeficientes. No modo personalizado, uma matriz 3×3 preenchida com `1` **não é** a Média 3×3; para a média, use `1/9` em cada posição.
