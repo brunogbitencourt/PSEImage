@@ -411,7 +411,7 @@ public partial class BlockEditorWindow : Window
             ConvolutionAbsoluteCheckBox.IsChecked = parameters.UseAbsoluteValue;
 
             if (!isMedian)
-                BuildConvolutionMatrixGrid(node.Id, parameters.Kernel);
+                BuildConvolutionMatrixGrid(node.Id, parameters);
         }
         finally
         {
@@ -419,14 +419,15 @@ public partial class BlockEditorWindow : Window
         }
     }
 
-    private void BuildConvolutionMatrixGrid(Guid nodeId, double[,] kernel)
+    private void BuildConvolutionMatrixGrid(
+        Guid nodeId, ConvolutionParameters parameters)
     {
         ConvolutionMatrixGrid.Children.Clear();
 
-        int size = kernel.GetLength(0);
+        int size = parameters.Size;
         ConvolutionMatrixGrid.Rows = size;
         ConvolutionMatrixGrid.Columns = size;
-        ConvolutionMatrixGrid.Width = size * 48;
+        ConvolutionMatrixGrid.Width = size * 68;
 
         // Uma célula de TextBox representa cada peso da matriz [linha, coluna].
         for (int row = 0; row < size; row++)
@@ -435,14 +436,15 @@ public partial class BlockEditorWindow : Window
             {
                 int currentRow = row;
                 int currentColumn = column;
-                string initialText = kernel[row, column].ToString(
-                    "G9", System.Globalization.CultureInfo.CurrentCulture);
+                // Usa a representação digitada ("1/9", "0,5" etc.)
+                // e não a conversão arredondada do double armazenado.
+                string initialText = parameters.GetWeightText(row, column);
 
                 var cell = new TextBox
                 {
                     Text = initialText,
                     Tag = initialText,
-                    Width = 44,
+                    Width = 64,
                     Height = 28,
                     Margin = new Thickness(2),
                     FontSize = 11,
@@ -490,37 +492,35 @@ public partial class BlockEditorWindow : Window
             return;
 
         string input = cell.Text.Trim();
-        const System.Globalization.NumberStyles style =
-            System.Globalization.NumberStyles.Float;
 
-        bool parsed =
-            double.TryParse(input, style,
-                System.Globalization.CultureInfo.CurrentCulture, out double weight) ||
-            double.TryParse(input, style,
-                System.Globalization.CultureInfo.InvariantCulture, out weight) ||
-            double.TryParse(input, style,
-                System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), out weight);
-
-        if (!parsed || !double.IsFinite(weight))
+        // Aceita números com vírgula/ponto decimal e frações.
+        // Exemplos: 1/9, -2/3, 0,5, 0.5 ou 1,5/3.
+        if (!ConvolutionWeightParser.TryParse(input, out double weight))
         {
-            // Texto inválido não entra no modelo nem interrompe o grafo.
+            // Entrada inválida NÃO altera o modelo nem interrompe o grafo.
+            // Restabelecemos o último texto válido.
             cell.Text = originalText;
             cell.BorderBrush = Brushes.IndianRed;
-            StatusText.Text = "Peso inválido. Use um número, por exemplo 0,5 ou -1.";
+            StatusText.Text =
+                "Peso inválido. Exemplos: 1/9, -2/3, 0,5 ou 0.5. Não use 1/0.";
             return;
         }
 
         cell.ClearValue(Control.BorderBrushProperty);
 
-        // Evita alterar um preset por uma edição que não mudou o valor.
-        if (weight == parameters.Kernel[row, column])
+        // Compara também o texto, não apenas o double: trocar 0,5 por
+        // 1/2 deve preservar "1/2", mesmo sem mudar o cálculo.
+        if (parameters.Preset == ConvolutionPreset.Custom &&
+            weight == parameters.Kernel[row, column] &&
+            input == parameters.GetWeightText(row, column))
         {
             cell.Tag = cell.Text;
             return;
         }
 
-        parameters.SetWeight(row, column, weight);
-        cell.Tag = cell.Text;
+        parameters.SetWeightFromText(row, column, input);
+        cell.Tag = input;
+        cell.ToolTip = $"Peso calculado: {weight:G12}";
 
         // A alteração manual transforma o preset atual em Personalizado.
         if (_selectedBlock?.Node.Id == nodeId)

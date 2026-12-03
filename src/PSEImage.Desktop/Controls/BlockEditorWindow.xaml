@@ -329,7 +329,7 @@
           </ScrollViewer>
         </Border>
 
-        <TextBlock Text="Edite os pesos e pressione Enter ou Tab para aplicar."
+        <TextBlock Text="Aceita frações (1/9, -2/3) e decimais (0,5 ou 0.5). Pressione Enter ou Tab para aplicar."
                    FontSize="11"
                    Foreground="#64748B"
                    TextWrapping="Wrap"

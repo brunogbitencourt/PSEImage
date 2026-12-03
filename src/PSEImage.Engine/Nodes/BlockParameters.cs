@@ -58,9 +58,16 @@ public sealed class ConvolutionParameters : IBlockParameters
     // Atenção: todos 1 produzem uma soma, não a média (que soma 1).
     public ConvolutionPreset Preset { get; private set; } = ConvolutionPreset.Custom;
     public double[,] Kernel { get; private set; } = CreateOnesKernel(3);
+
+    // Armazena o TEXTO digitado separadamente do double. Assim, escrever
+    // "1/9" continua exibindo "1/9" mesmo após selecionar outro bloco.
+    private string[,] _weightTexts = CreateOnesTexts(3);
+
     public bool UseAbsoluteValue { get; set; }
 
     public int Size => Kernel.GetLength(0);
+
+    public string GetWeightText(int row, int column) => _weightTexts[row, column];
 
     public void ApplyPreset(ConvolutionPreset preset)
     {
@@ -70,7 +77,10 @@ public sealed class ConvolutionParameters : IBlockParameters
         if (preset == ConvolutionPreset.Custom)
         {
             if (Preset != ConvolutionPreset.Custom)
+            {
                 Kernel = CreateOnesKernel(Size);
+                _weightTexts = CreateOnesTexts(Size);
+            }
 
             Preset = preset;
             UseAbsoluteValue = false;
@@ -93,6 +103,7 @@ public sealed class ConvolutionParameters : IBlockParameters
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
 
+        _weightTexts = FormatWeights(Kernel);
         Preset = preset;
 
         // Valor absoluto evidencia bordas de ambos os sinais no Laplaciano.
@@ -114,12 +125,14 @@ public sealed class ConvolutionParameters : IBlockParameters
         if (Preset == ConvolutionPreset.Mean)
         {
             Kernel = ConvolutionKernels.Mean(newSize);
+            _weightTexts = FormatWeights(Kernel);
             return;
         }
 
         if (Preset == ConvolutionPreset.Gaussian)
         {
             Kernel = ConvolutionKernels.Gaussian(newSize);
+            _weightTexts = FormatWeights(Kernel);
             return;
         }
 
@@ -128,6 +141,7 @@ public sealed class ConvolutionParameters : IBlockParameters
         if (Preset == ConvolutionPreset.Laplacian)
         {
             Kernel = ConvolutionKernels.Laplacian(newSize);
+            _weightTexts = FormatWeights(Kernel);
             return;
         }
 
@@ -137,6 +151,10 @@ public sealed class ConvolutionParameters : IBlockParameters
         var resized = Preset == ConvolutionPreset.Custom
             ? CreateOnesKernel(newSize)
             : new double[newSize, newSize];
+
+        var resizedTexts = Preset == ConvolutionPreset.Custom
+            ? CreateOnesTexts(newSize)
+            : new string[newSize, newSize];
         int offset = (newSize - Size) / 2;
 
         for (int y = 0; y < Size; y++)
@@ -147,11 +165,15 @@ public sealed class ConvolutionParameters : IBlockParameters
                 int targetX = x + offset;
                 if (targetY >= 0 && targetY < newSize &&
                     targetX >= 0 && targetX < newSize)
+                {
                     resized[targetY, targetX] = Kernel[y, x];
+                    resizedTexts[targetY, targetX] = _weightTexts[y, x];
+                }
             }
         }
 
         Kernel = resized;
+        _weightTexts = resizedTexts;
     }
 
     private static double[,] CreateOnesKernel(int size)
@@ -165,14 +187,50 @@ public sealed class ConvolutionParameters : IBlockParameters
         return kernel;
     }
 
+    private static string[,] CreateOnesTexts(int size)
+    {
+        var texts = new string[size, size];
+
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                texts[y, x] = "1";
+
+        return texts;
+    }
+
+    private static string[,] FormatWeights(double[,] kernel)
+    {
+        var texts = new string[kernel.GetLength(0), kernel.GetLength(1)];
+
+        for (int y = 0; y < kernel.GetLength(0); y++)
+            for (int x = 0; x < kernel.GetLength(1); x++)
+                texts[y, x] = kernel[y, x].ToString(
+                    "G9", System.Globalization.CultureInfo.CurrentCulture);
+
+        return texts;
+    }
+
     public void SetWeight(int row, int column, double weight)
     {
         if (!double.IsFinite(weight))
             throw new ArgumentOutOfRangeException(nameof(weight));
 
-        // Editar manualmente uma célula converte o preset para Personalizado.
+        // Chamadas que trabalham diretamente com double continuam válidas.
+        // Para texto digitado na UI, use SetWeightFromText.
         Kernel[row, column] = weight;
+        _weightTexts[row, column] = weight.ToString(
+            "G9", System.Globalization.CultureInfo.CurrentCulture);
         Preset = ConvolutionPreset.Custom;
+    }
+
+    public void SetWeightFromText(int row, int column, string text)
+    {
+        // O parser aceita "1/9", "0,5" e "0.5", entre outros formatos.
+        if (!ConvolutionWeightParser.TryParse(text, out double weight))
+            throw new ArgumentException("Peso inválido.", nameof(text));
+
+        SetWeight(row, column, weight);
+        _weightTexts[row, column] = text.Trim();
     }
 }
 
