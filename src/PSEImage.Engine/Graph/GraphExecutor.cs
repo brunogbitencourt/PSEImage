@@ -1,5 +1,6 @@
 using PSEImage.Engine.Nodes;
 using PSEImage.Processing.Imaging;
+using PSEImage.Processing.Operations;
 
 namespace PSEImage.Engine.Graph;
 
@@ -8,6 +9,7 @@ namespace PSEImage.Engine.Graph;
 public sealed class GraphExecutor
 {
     private readonly IReadOnlyDictionary<BlockType, IBlockProcessor> _processors;
+    private readonly NearestNeighborResizeFilter _resizeFilter = new();
 
     public GraphExecutor(IEnumerable<IBlockProcessor>? processors = null)
     {
@@ -122,6 +124,11 @@ public sealed class GraphExecutor
                         outputs[edge.SourceNodeId][edge.SourcePort]);
                 }
 
+                // Blocos com duas ou mais entradas recebem imagens do mesmo
+                // tamanho. O primeiro porto declarado no catálogo é a referência.
+                // Se as resoluções já coincidirem, nenhuma interpolação ocorre.
+                NormalizeMultiImageInputs(node, inputs);
+
                 var processing = _processors[node.Type].ProcessWithDiagnostics(
                     node, inputs);
 
@@ -168,5 +175,39 @@ public sealed class GraphExecutor
             throw new InvalidOperationException("O grafo contém um ciclo.");
 
         return new GraphExecutionResult(outputs, previews, diagnostics);
+    }
+
+    /// <summary>
+    /// Ajusta as dimensões APENAS de blocos com múltiplas entradas.
+    /// A primeira entrada declarada pelo BlockCatalog define a resolução.
+    /// As demais imagens são ajustadas pelo vizinho mais próximo, se necessário.
+    /// </summary>
+    private void NormalizeMultiImageInputs(
+        BlockNode node, Dictionary<string, ImageData> inputs)
+    {
+        if (node.Definition.Inputs.Count < 2)
+            return;
+
+        // O catálogo define a referência (inputA), independentemente
+        // da ordem em que o usuário criou as conexões no grafo.
+        string referencePort = node.Definition.Inputs[0].Key;
+        ImageData reference = inputs[referencePort];
+
+        foreach (var port in node.Definition.Inputs.Skip(1))
+        {
+            ImageData image = inputs[port.Key];
+
+            // Mesmo tamanho: conserva a MESMA referência à imagem original.
+            // Não chama o redimensionador nem executa interpolação.
+            if (image.Width == reference.Width &&
+                image.Height == reference.Height)
+                continue;
+
+            // Dimensões diferentes: cria uma nova imagem compatível.
+            // Isso não modifica a imagem original do bloco de entrada
+            // e não altera as imagens usadas em outros ramos do grafo.
+            inputs[port.Key] = _resizeFilter.Apply(
+                image, reference.Width, reference.Height);
+        }
     }
 }

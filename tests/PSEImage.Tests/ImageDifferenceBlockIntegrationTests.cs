@@ -130,28 +130,79 @@ public class ImageDifferenceBlockIntegrationTests
     }
 
     [Fact]
-    public void DevePropagarErroQuandoDimensoesDasImagensSaoDiferentes()
+    public void DeveAjustarSegundaImagemAutomaticamenteComVizinhoMaisProximo()
     {
         var graph = new BlockGraph();
         var sourceA = new BlockNode(BlockType.ImageInput, 0, 0);
         var sourceB = new BlockNode(BlockType.ImageInput, 0, 100);
         var difference = new BlockNode(BlockType.ImageDifference, 200, 0);
+        var displayB = new BlockNode(BlockType.Display, 200, 100);
 
-        graph.AddNode(sourceA);
-        graph.AddNode(sourceB);
-        graph.AddNode(difference);
+        // As conexões são feitas em ordem inversa: a referência continua
+        // sendo inputA por definição, e não a primeira conexão criada.
+        foreach (var node in new[] { difference, displayB, sourceB, sourceA })
+            graph.AddNode(node);
 
+        Assert.True(graph.TryConnect(
+            sourceB.Id, "output", difference.Id, "inputB", out _));
         Assert.True(graph.TryConnect(
             sourceA.Id, "output", difference.Id, "inputA", out _));
         Assert.True(graph.TryConnect(
-            sourceB.Id, "output", difference.Id, "inputB", out _));
+            sourceB.Id, "output", displayB.Id, "input", out _));
+
+        // A: 4x2, com todos os pixels iguais a 100.
+        var imageA = new ImageData(4, 2);
+        for (int y = 0; y < 2; y++)
+            for (int x = 0; x < 4; x++)
+                imageA.SetPixel(x, y, 100);
+
+        // B: 2x1. Vizinho mais próximo aumenta para
+        // [20, 20, 200, 200] em ambas as linhas.
+        var imageB = new ImageData(2, 1);
+        imageB.SetPixel(0, 0, 20);
+        imageB.SetPixel(1, 0, 200);
 
         var inputs = new Dictionary<Guid, ImageData>
         {
-            [sourceA.Id] = new ImageData(3, 2),
-            [sourceB.Id] = new ImageData(2, 3)
+            [sourceA.Id] = imageA,
+            [sourceB.Id] = imageB
         };
 
-        Assert.Throws<ArgumentException>(() => new GraphExecutor().Execute(graph, inputs));
+        var executor = new GraphExecutor();
+
+        var absolute = executor.Execute(graph, inputs);
+        ImageData result = absolute.GetOutput(difference.Id, "output");
+
+        Assert.Equal(4, result.Width);
+        Assert.Equal(2, result.Height);
+
+        // Resultado da diferença absoluta: |A - B|.
+        for (int y = 0; y < 2; y++)
+        {
+            Assert.Equal(80, result.GetPixel(0, y));
+            Assert.Equal(80, result.GetPixel(1, y));
+            Assert.Equal(100, result.GetPixel(2, y));
+            Assert.Equal(100, result.GetPixel(3, y));
+        }
+
+        difference.GetParameters<DifferenceParameters>().Mode = DifferenceMode.Saturated;
+        var saturated = executor.Execute(graph, inputs);
+        ImageData saturatedImage = saturated.GetOutput(difference.Id, "output");
+
+        // A - B: valores negativos passam a zero.
+        Assert.Equal(80, saturatedImage.GetPixel(0, 0));
+        Assert.Equal(80, saturatedImage.GetPixel(1, 0));
+        Assert.Equal(0, saturatedImage.GetPixel(2, 0));
+        Assert.Equal(0, saturatedImage.GetPixel(3, 0));
+
+        // A outra saída ligada à imagem B preserva dimensões originais.
+        Assert.Same(imageB, saturated.NodePreviews[displayB.Id]);
+        Assert.Equal(2, imageB.Width);
+        Assert.Equal(1, imageB.Height);
+        Assert.Equal(20, imageB.GetPixel(0, 0));
+        Assert.Equal(200, imageB.GetPixel(1, 0));
+        Assert.Equal(4, imageA.Width);
+        Assert.Equal(2, imageA.Height);
     }
+
 }
