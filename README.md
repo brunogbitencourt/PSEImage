@@ -8,6 +8,10 @@ Editor visual de processamento de imagens criado com **C# / .NET 10 / WPF**.
 O usuário conecta blocos, configura parâmetros, visualiza os resultados
 e pode gravar saídas intermediárias ou finais em PNG.
 
+## Imagens e cenários para demonstração
+
+A pasta **[test-data](./test-data/README.md)** contém 21 imagens PNG (`t1.png` a `t21.png`) e um guia em Markdown com **17 cenários práticos**, indicando os blocos, configurações e resultados esperados. Utilize essa massa de testes para validar os filtros e gravar o vídeo da disciplina.
+
 ## Executar (Windows)
 
 É necessário o SDK do .NET 10 com suporte a WPF.
