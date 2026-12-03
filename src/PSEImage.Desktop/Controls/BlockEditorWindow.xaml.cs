@@ -119,6 +119,12 @@ public partial class BlockEditorWindow : Window
         AddNode(BlockType.Otsu);
     }
 
+    private void AddConvolution_Click(
+        object sender, RoutedEventArgs e)
+    {
+        AddNode(BlockType.Convolution);
+    }
+
     private void AddNode(BlockType type)
     {
         int index = _graph.Nodes.Count;
@@ -211,6 +217,17 @@ public partial class BlockEditorWindow : Window
                 DifferenceOptionsPanel.Visibility =
                     Visibility.Collapsed;
             }
+
+            // Mostra editor de pesos somente para o bloco de convolução.
+            if (node.Parameters is ConvolutionParameters convolution)
+            {
+                ConvolutionOptionsPanel.Visibility = Visibility.Visible;
+                RefreshConvolutionControls(node, convolution);
+            }
+            else
+            {
+                ConvolutionOptionsPanel.Visibility = Visibility.Collapsed;
+            }
         }
         finally
         {
@@ -273,6 +290,226 @@ public partial class BlockEditorWindow : Window
         ScheduleAutomaticExecution();
     }
 
+
+    // ==========================================
+    // CONFIGURAÇÃO DA CONVOLUÇÃO
+    // ==========================================
+
+    private void ConvolutionPresetComboBox_SelectionChanged(
+        object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingProperties ||
+            _selectedBlock?.Node.Parameters is not ConvolutionParameters parameters ||
+            ConvolutionPresetComboBox.SelectedIndex < 0)
+            return;
+
+        // Cada preset cria uma nova matriz de pesos para este nó.
+        ConvolutionPreset preset =
+            (ConvolutionPreset)ConvolutionPresetComboBox.SelectedIndex;
+
+        parameters.ApplyPreset(preset);
+        RefreshConvolutionControls(_selectedBlock.Node, parameters);
+        ClearProcessedPreviews();
+        ScheduleAutomaticExecution();
+    }
+
+    private void ConvolutionSizeComboBox_SelectionChanged(
+        object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingProperties ||
+            _selectedBlock?.Node.Parameters is not ConvolutionParameters parameters ||
+            ConvolutionSizeComboBox.SelectedIndex < 0)
+            return;
+
+        // O seletor só apresenta tamanhos ímpares com centro definido.
+        int size = ConvolutionSizeComboBox.SelectedIndex switch
+        {
+            0 => 3,
+            1 => 5,
+            2 => 7,
+            _ => throw new NotSupportedException("Tamanho de máscara desconhecido.")
+        };
+
+        if (size == parameters.Size)
+            return;
+
+        parameters.Resize(size);
+        RefreshConvolutionControls(_selectedBlock.Node, parameters);
+        ClearProcessedPreviews();
+        ScheduleAutomaticExecution();
+    }
+
+    private void ConvolutionAbsoluteCheckBox_Changed(
+        object sender, RoutedEventArgs e)
+    {
+        if (_updatingProperties ||
+            _selectedBlock?.Node.Parameters is not ConvolutionParameters parameters)
+            return;
+
+        bool useAbsolute = ConvolutionAbsoluteCheckBox.IsChecked == true;
+        if (parameters.UseAbsoluteValue == useAbsolute)
+            return;
+
+        parameters.UseAbsoluteValue = useAbsolute;
+        ClearProcessedPreviews();
+        ScheduleAutomaticExecution();
+    }
+
+    private void RefreshConvolutionControls(
+        BlockNode node, ConvolutionParameters parameters)
+    {
+        // Popular ComboBoxes e TextBoxes pode disparar eventos: não devemos
+        // interpretar isso como uma edição manual feita pelo usuário.
+        bool previous = _updatingProperties;
+        _updatingProperties = true;
+
+        try
+        {
+            ConvolutionPresetComboBox.SelectedIndex = (int)parameters.Preset;
+            ConvolutionSizeComboBox.SelectedIndex = parameters.Size switch
+            {
+                3 => 0,
+                5 => 1,
+                7 => 2,
+                _ => throw new InvalidOperationException("Máscara não suportada no editor.")
+            };
+
+            // Neste trabalho, o preset de Laplaciano é fixo em 3x3.
+            ConvolutionSizeComboBox.IsEnabled =
+                parameters.Preset != ConvolutionPreset.Laplacian;
+            ConvolutionAbsoluteCheckBox.IsChecked = parameters.UseAbsoluteValue;
+
+            BuildConvolutionMatrixGrid(node.Id, parameters.Kernel);
+        }
+        finally
+        {
+            _updatingProperties = previous;
+        }
+    }
+
+    private void BuildConvolutionMatrixGrid(Guid nodeId, double[,] kernel)
+    {
+        ConvolutionMatrixGrid.Children.Clear();
+
+        int size = kernel.GetLength(0);
+        ConvolutionMatrixGrid.Rows = size;
+        ConvolutionMatrixGrid.Columns = size;
+        ConvolutionMatrixGrid.Width = size * 48;
+
+        // Uma célula de TextBox representa cada peso da matriz [linha, coluna].
+        for (int row = 0; row < size; row++)
+        {
+            for (int column = 0; column < size; column++)
+            {
+                int currentRow = row;
+                int currentColumn = column;
+                string initialText = kernel[row, column].ToString(
+                    "G9", System.Globalization.CultureInfo.CurrentCulture);
+
+                var cell = new TextBox
+                {
+                    Text = initialText,
+                    Tag = initialText,
+                    Width = 44,
+                    Height = 28,
+                    Margin = new Thickness(2),
+                    FontSize = 11,
+                    TextAlignment = TextAlignment.Center,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    ToolTip = $"Linha {row + 1}, coluna {column + 1}"
+                };
+
+                // Só grava o peso depois da edição (Tab, clique fora ou Enter),
+                // evitando recalcular o grafo quando o usuário digita '-' ou ','.
+                cell.LostFocus += (_, _) => CommitConvolutionCell(
+                    nodeId, currentRow, currentColumn, cell);
+
+                cell.KeyDown += (_, keyEvent) =>
+                {
+                    if (keyEvent.Key != Key.Enter)
+                        return;
+
+                    CommitConvolutionCell(nodeId, currentRow, currentColumn, cell);
+                    keyEvent.Handled = true;
+                };
+
+                ConvolutionMatrixGrid.Children.Add(cell);
+            }
+        }
+    }
+
+    private void CommitConvolutionCell(
+        Guid nodeId, int row, int column, TextBox cell)
+    {
+        if (_updatingProperties)
+            return;
+
+        // A edição pertence ao nó que criou a célula, mesmo se outro
+        // bloco tiver sido selecionado durante a perda de foco.
+        BlockNode? node = _graph.Nodes.FirstOrDefault(n => n.Id == nodeId);
+
+        if (node?.Parameters is not ConvolutionParameters parameters ||
+            row >= parameters.Size || column >= parameters.Size)
+            return;
+
+        string originalText = cell.Tag as string ?? string.Empty;
+        if (cell.Text.Trim() == originalText)
+            return;
+
+        string input = cell.Text.Trim();
+        const System.Globalization.NumberStyles style =
+            System.Globalization.NumberStyles.Float;
+
+        bool parsed =
+            double.TryParse(input, style,
+                System.Globalization.CultureInfo.CurrentCulture, out double weight) ||
+            double.TryParse(input, style,
+                System.Globalization.CultureInfo.InvariantCulture, out weight) ||
+            double.TryParse(input, style,
+                System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), out weight);
+
+        if (!parsed || !double.IsFinite(weight))
+        {
+            // Texto inválido não entra no modelo nem interrompe o grafo.
+            cell.Text = originalText;
+            cell.BorderBrush = Brushes.IndianRed;
+            StatusText.Text = "Peso inválido. Use um número, por exemplo 0,5 ou -1.";
+            return;
+        }
+
+        cell.ClearValue(Control.BorderBrushProperty);
+
+        // Evita alterar um preset por uma edição que não mudou o valor.
+        if (weight == parameters.Kernel[row, column])
+        {
+            cell.Tag = cell.Text;
+            return;
+        }
+
+        parameters.SetWeight(row, column, weight);
+        cell.Tag = cell.Text;
+
+        // A alteração manual transforma o preset atual em Personalizado.
+        if (_selectedBlock?.Node.Id == nodeId)
+        {
+            bool previous = _updatingProperties;
+            _updatingProperties = true;
+            try
+            {
+                ConvolutionPresetComboBox.SelectedIndex =
+                    (int)ConvolutionPreset.Custom;
+                ConvolutionSizeComboBox.IsEnabled = true;
+            }
+            finally
+            {
+                _updatingProperties = previous;
+            }
+        }
+
+        // A imagem anterior não corresponde mais ao kernel atualizado.
+        ClearProcessedPreviews();
+        ScheduleAutomaticExecution();
+    }
 
     // ==========================================
     // SLIDER DE BRILHO
@@ -520,6 +757,7 @@ public partial class BlockEditorWindow : Window
         BrightnessText.Text = "Brilho: —";
         SourceFileText.Text = "";
         DifferenceOptionsPanel.Visibility = Visibility.Collapsed;
+        ConvolutionOptionsPanel.Visibility = Visibility.Collapsed;
         ResultPreview.Source = null;
 
         StatusText.Text =

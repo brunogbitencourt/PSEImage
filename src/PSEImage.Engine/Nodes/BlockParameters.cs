@@ -1,3 +1,5 @@
+using PSEImage.Processing.Operations;
+
 namespace PSEImage.Engine.Nodes;
 
 
@@ -29,5 +31,112 @@ public sealed class ImageDifferenceoParameters : IBlockParameters
     {
         public DifferenceMode Mode { get; set; }
             = DifferenceMode.Absolute;
+    }
+}
+
+
+/// <summary>
+/// Os filtros conhecidos usam o mesmo motor de convolução,
+/// trocando apenas os pesos da máscara.
+/// </summary>
+public enum ConvolutionPreset
+{
+    Custom,
+    Mean,
+    Gaussian,
+    Laplacian
+}
+
+/// <summary>
+/// Cada nó de convolução possui SUA própria matriz, independente de outros nós.
+/// A matriz é guardada aqui (Engine), não no controle visual WPF.
+/// </summary>
+public sealed class ConvolutionParameters : IBlockParameters
+{
+    // Por padrão, o bloco já funciona como média 3x3.
+    public ConvolutionPreset Preset { get; private set; } = ConvolutionPreset.Mean;
+    public double[,] Kernel { get; private set; } = ConvolutionKernels.Mean(3);
+    public bool UseAbsoluteValue { get; set; }
+
+    public int Size => Kernel.GetLength(0);
+
+    public void ApplyPreset(ConvolutionPreset preset)
+    {
+        // Personalizado preserva os pesos atuais para que possam ser editados.
+        if (preset == ConvolutionPreset.Custom)
+        {
+            Preset = preset;
+            return;
+        }
+
+        Kernel = preset switch
+        {
+            ConvolutionPreset.Mean => ConvolutionKernels.Mean(Size),
+            ConvolutionPreset.Gaussian => ConvolutionKernels.Gaussian(Size),
+            ConvolutionPreset.Laplacian => ConvolutionKernels.Laplacian(),
+            _ => throw new ArgumentOutOfRangeException(nameof(preset))
+        };
+
+        Preset = preset;
+
+        // Valor absoluto evidencia bordas de ambos os sinais no Laplaciano.
+        // Nos filtros de suavização, o resultado já é não negativo.
+        UseAbsoluteValue = preset == ConvolutionPreset.Laplacian;
+    }
+
+    public void Resize(int newSize)
+    {
+        if (newSize is not (3 or 5 or 7))
+            throw new ArgumentOutOfRangeException(
+                nameof(newSize), "Escolha uma máscara 3x3, 5x5 ou 7x7.");
+
+        if (newSize == Size)
+            return;
+
+        if (Preset == ConvolutionPreset.Mean)
+        {
+            Kernel = ConvolutionKernels.Mean(newSize);
+            return;
+        }
+
+        if (Preset == ConvolutionPreset.Gaussian)
+        {
+            Kernel = ConvolutionKernels.Gaussian(newSize);
+            return;
+        }
+
+        // O preset Laplaciano disponível é 3x3. Na interface, a seleção
+        // de tamanho fica desabilitada enquanto esse preset está ativo.
+        if (Preset == ConvolutionPreset.Laplacian)
+            throw new InvalidOperationException("O Laplaciano predefinido usa 3x3.");
+
+        // Personalizado: mantém os pesos alinhados pelo CENTRO,
+        // preenchendo novas posições com zero ou recortando as antigas.
+        var resized = new double[newSize, newSize];
+        int offset = (newSize - Size) / 2;
+
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                int targetY = y + offset;
+                int targetX = x + offset;
+                if (targetY >= 0 && targetY < newSize &&
+                    targetX >= 0 && targetX < newSize)
+                    resized[targetY, targetX] = Kernel[y, x];
+            }
+        }
+
+        Kernel = resized;
+    }
+
+    public void SetWeight(int row, int column, double weight)
+    {
+        if (!double.IsFinite(weight))
+            throw new ArgumentOutOfRangeException(nameof(weight));
+
+        // Editar manualmente uma célula converte o preset para Personalizado.
+        Kernel[row, column] = weight;
+        Preset = ConvolutionPreset.Custom;
     }
 }

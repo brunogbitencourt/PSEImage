@@ -65,6 +65,14 @@ public static class BlockCatalog
                     new BlockPort("output", PortDirection.Output)
                 },
                 () => new DifferenceParameters()),
+
+            // Uma entrada de imagem, uma saída e uma configuração por instância.
+            [BlockType.Convolution] = new(
+                BlockType.Convolution,
+                "Convolução",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new ConvolutionParameters())
         };
 
     public static BlockDefinition Get(BlockType type) =>
