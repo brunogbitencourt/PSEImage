@@ -155,3 +155,34 @@ public sealed class ConvolutionParameters : IBlockParameters
         Preset = ConvolutionPreset.Custom;
     }
 }
+
+
+/// <summary>
+/// Configuração individual dos blocos de Erosão e Dilatação.
+/// O elemento estruturante é quadrado ou em cruz, com centro definido.
+/// </summary>
+public sealed class MorphologyParameters : IBlockParameters
+{
+    public int Size { get; private set; } = 3;
+    public StructuringElementShape Shape { get; private set; } =
+        StructuringElementShape.Square;
+
+    public void SetSize(int size)
+    {
+        if (size < 3 || size > 11 || size % 2 == 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(size), "Use um tamanho ímpar entre 3 e 11.");
+        }
+
+        Size = size;
+    }
+
+    public void SetShape(StructuringElementShape shape)
+    {
+        if (shape is not (StructuringElementShape.Square or StructuringElementShape.Cross))
+            throw new ArgumentOutOfRangeException(nameof(shape));
+
+        Shape = shape;
+    }
+}

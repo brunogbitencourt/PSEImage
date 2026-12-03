@@ -72,7 +72,22 @@ public static class BlockCatalog
                 "Convolução",
                 new[] { new BlockPort("input", PortDirection.Input) },
                 new[] { new BlockPort("output", PortDirection.Output) },
-                () => new ConvolutionParameters())
+                () => new ConvolutionParameters()),
+
+            // Dois blocos independentes, com um elemento estruturante por nó.
+            [BlockType.Erosion] = new(
+                BlockType.Erosion,
+                "Erosão",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new MorphologyParameters()),
+
+            [BlockType.Dilation] = new(
+                BlockType.Dilation,
+                "Dilatação",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new MorphologyParameters())
         };
 
     public static BlockDefinition Get(BlockType type) =>

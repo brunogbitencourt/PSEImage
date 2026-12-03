@@ -55,6 +55,16 @@
               Padding="10"
               Margin="0,0,0,10"/>
 
+      <Button Content="+ Erosão"
+              Click="AddErosion_Click"
+              Padding="10"
+              Margin="0,0,0,10"/>
+
+      <Button Content="+ Dilatação"
+              Click="AddDilation_Click"
+              Padding="10"
+              Margin="0,0,0,10"/>
+
 			<Button Content="+ Exibição"
                 Click="AddDisplay_Click"
                 Padding="10"/>
@@ -344,6 +354,77 @@
                    Text="Sem módulo: resultados negativos viram 0. Com módulo: bordas negativas também aparecem."
                    FontSize="11"
                    Foreground="#64748B"
+                   TextWrapping="Wrap"/>
+      </StackPanel>
+
+      <!-- Erosão e Dilatação têm seus próprios blocos, mas compartilham
+           a configuração de elemento estruturante. -->
+      <StackPanel x:Name="MorphologyOptionsPanel"
+                  Visibility="Collapsed"
+                  Margin="0,0,0,20">
+
+        <TextBlock x:Name="MorphologyOperationText"
+                   Text="Operação morfológica"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,8"/>
+
+        <TextBlock Text="Formato do elemento estruturante"
+                   FontSize="12"
+                   Margin="0,0,0,4"/>
+
+        <ComboBox x:Name="MorphologyShapeComboBox"
+                  SelectionChanged="MorphologyShapeComboBox_SelectionChanged"
+                  Padding="5"
+                  Margin="0,0,0,10">
+          <ComboBoxItem Content="Quadrado"/>
+          <ComboBoxItem Content="Cruz"/>
+        </ComboBox>
+
+        <TextBlock Text="Tamanho do elemento"
+                   FontSize="12"
+                   Margin="0,0,0,4"/>
+
+        <TextBlock x:Name="MorphologySizeText"
+                   Text="3 × 3"
+                   Foreground="#334155"
+                   FontWeight="SemiBold"
+                   Margin="0,0,0,3"/>
+
+        <Slider x:Name="MorphologySizeSlider"
+                Minimum="3"
+                Maximum="11"
+                Value="3"
+                TickFrequency="2"
+                IsSnapToTickEnabled="True"
+                TickPlacement="BottomRight"
+                ValueChanged="MorphologySizeSlider_ValueChanged"
+                Margin="0,0,0,10"/>
+
+        <TextBlock Text="Posições ativas do elemento estruturante"
+                   FontSize="11"
+                   Foreground="#475569"
+                   Margin="0,0,0,5"/>
+
+        <Border BorderBrush="#CBD5E1"
+                BorderThickness="1"
+                Background="#F8FAFC"
+                Padding="5"
+                Margin="0,0,0,8">
+          <UniformGrid x:Name="MorphologyElementGrid"
+                       Columns="3"
+                       Rows="3"
+                       HorizontalAlignment="Left"/>
+        </Border>
+
+        <TextBlock Text="Azul: posição ativa. Cinza: posição ignorada. Fora da imagem: fundo preto (0)."
+                   FontSize="11"
+                   Foreground="#64748B"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,6"/>
+
+        <TextBlock x:Name="MorphologyExplanationText"
+                   FontSize="11"
+                   Foreground="#475569"
                    TextWrapping="Wrap"/>
       </StackPanel>
 

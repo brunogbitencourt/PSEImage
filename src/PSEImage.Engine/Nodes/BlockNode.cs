@@ -8,7 +8,9 @@ public enum BlockType
     Complement,
     Otsu,
     ImageDifference,
-    Convolution
+    Convolution,
+    Erosion,
+    Dilation
 }
 
 public sealed class BlockNode

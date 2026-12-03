@@ -125,6 +125,18 @@ public partial class BlockEditorWindow : Window
         AddNode(BlockType.Convolution);
     }
 
+    private void AddErosion_Click(
+        object sender, RoutedEventArgs e)
+    {
+        AddNode(BlockType.Erosion);
+    }
+
+    private void AddDilation_Click(
+        object sender, RoutedEventArgs e)
+    {
+        AddNode(BlockType.Dilation);
+    }
+
     private void AddNode(BlockType type)
     {
         int index = _graph.Nodes.Count;
@@ -227,6 +239,18 @@ public partial class BlockEditorWindow : Window
             else
             {
                 ConvolutionOptionsPanel.Visibility = Visibility.Collapsed;
+            }
+
+            // Os blocos de erosão e dilatação têm configurações próprias,
+            // mas usam o mesmo painel de elemento estruturante.
+            if (node.Parameters is MorphologyParameters morphology)
+            {
+                MorphologyOptionsPanel.Visibility = Visibility.Visible;
+                RefreshMorphologyControls(node, morphology);
+            }
+            else
+            {
+                MorphologyOptionsPanel.Visibility = Visibility.Collapsed;
             }
         }
         finally
@@ -517,6 +541,114 @@ public partial class BlockEditorWindow : Window
     }
 
     // ==========================================
+    // PROPRIEDADES DE EROSÃO E DILATAÇÃO
+    // ==========================================
+
+    private void MorphologyShapeComboBox_SelectionChanged(
+        object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingProperties ||
+            _selectedBlock?.Node.Parameters is not MorphologyParameters parameters ||
+            MorphologyShapeComboBox.SelectedIndex < 0)
+            return;
+
+        // O ComboBox escolhe se a vizinhança é um quadrado ou uma cruz.
+        var shape = MorphologyShapeComboBox.SelectedIndex == 0
+            ? StructuringElementShape.Square
+            : StructuringElementShape.Cross;
+
+        if (parameters.Shape == shape)
+            return;
+
+        parameters.SetShape(shape);
+        RefreshMorphologyControls(_selectedBlock.Node, parameters);
+
+        // A operação deve ser reexecutada com o novo elemento estruturante.
+        ClearProcessedPreviews();
+        ScheduleAutomaticExecution();
+    }
+
+    private void MorphologySizeSlider_ValueChanged(
+        object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingProperties ||
+            _selectedBlock?.Node.Parameters is not MorphologyParameters parameters)
+            return;
+
+        // A interface permite apenas tamanhos ímpares entre 3 e 11.
+        int size = (int)Math.Round(e.NewValue);
+
+        if (size == parameters.Size)
+            return;
+
+        parameters.SetSize(size);
+        RefreshMorphologyControls(_selectedBlock.Node, parameters);
+        ClearProcessedPreviews();
+        ScheduleAutomaticExecution();
+    }
+
+    private void RefreshMorphologyControls(
+        BlockNode node, MorphologyParameters parameters)
+    {
+        // Alterações programáticas no ComboBox/Slider não representam
+        // ações do usuário e não devem disparar outro processamento.
+        bool previous = _updatingProperties;
+        _updatingProperties = true;
+
+        try
+        {
+            MorphologyOperationText.Text = node.Type == BlockType.Erosion
+                ? "Erosão — mínimo da vizinhança"
+                : "Dilatação — máximo da vizinhança";
+
+            MorphologyExplanationText.Text = node.Type == BlockType.Erosion
+                ? "A erosão reduz as regiões claras: usa a menor intensidade nas posições ativas."
+                : "A dilatação amplia as regiões claras: usa a maior intensidade nas posições ativas.";
+
+            MorphologyShapeComboBox.SelectedIndex = (int)parameters.Shape;
+            MorphologySizeSlider.Value = parameters.Size;
+            MorphologySizeText.Text =
+                $"{parameters.Size} × {parameters.Size}";
+
+            // Visualiza a geometria (quadrado ou cruz) escolhida.
+            bool[,] element = StructuringElements.Create(
+                parameters.Shape, parameters.Size);
+
+            MorphologyElementGrid.Children.Clear();
+            MorphologyElementGrid.Rows = parameters.Size;
+            MorphologyElementGrid.Columns = parameters.Size;
+            MorphologyElementGrid.Width = parameters.Size * 20;
+
+            for (int row = 0; row < parameters.Size; row++)
+            {
+                for (int column = 0; column < parameters.Size; column++)
+                {
+                    bool active = element[row, column];
+
+                    MorphologyElementGrid.Children.Add(new Border
+                    {
+                        Width = 18,
+                        Height = 18,
+                        Margin = new Thickness(1),
+                        BorderBrush = Brushes.LightSlateGray,
+                        BorderThickness = new Thickness(0.5),
+                        Background = active
+                            ? Brushes.SteelBlue
+                            : Brushes.WhiteSmoke,
+                        ToolTip = active
+                            ? $"Linha {row + 1}, coluna {column + 1}: ativa"
+                            : $"Linha {row + 1}, coluna {column + 1}: ignorada"
+                    });
+                }
+            }
+        }
+        finally
+        {
+            _updatingProperties = previous;
+        }
+    }
+
+    // ==========================================
     // SLIDER DE BRILHO
     // ==========================================
 
@@ -763,6 +895,7 @@ public partial class BlockEditorWindow : Window
         SourceFileText.Text = "";
         DifferenceOptionsPanel.Visibility = Visibility.Collapsed;
         ConvolutionOptionsPanel.Visibility = Visibility.Collapsed;
+        MorphologyOptionsPanel.Visibility = Visibility.Collapsed;
         ResultPreview.Source = null;
 
         StatusText.Text =
