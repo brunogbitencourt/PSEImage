@@ -272,21 +272,34 @@
                    FontSize="12"
                    Margin="0,0,0,4"/>
 
-        <ComboBox x:Name="ConvolutionSizeComboBox"
-                  SelectionChanged="ConvolutionSizeComboBox_SelectionChanged"
-                  Margin="0,0,0,10"
-                  Padding="5">
-          <ComboBoxItem Content="3 × 3"/>
-          <ComboBoxItem Content="5 × 5"/>
-          <ComboBoxItem Content="7 × 7"/>
-        </ComboBox>
+        <TextBlock x:Name="ConvolutionSizeText"
+                   Text="3 × 3 (9 pesos)"
+                   FontWeight="SemiBold"
+                   Foreground="#334155"
+                   Margin="0,0,0,3"/>
+
+        <Slider x:Name="ConvolutionSizeSlider"
+                Minimum="3"
+                Maximum="11"
+                Value="3"
+                TickFrequency="2"
+                IsSnapToTickEnabled="True"
+                TickPlacement="BottomRight"
+                ValueChanged="ConvolutionSizeSlider_ValueChanged"
+                Margin="0,0,0,5"/>
+
+        <TextBlock Text="Tamanhos: 3, 5, 7, 9 ou 11. Máscaras maiores exigem mais processamento."
+                   FontSize="11"
+                   Foreground="#64748B"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,10"/>
 
         <TextBlock Text="Pesos da máscara (editáveis)"
                    FontSize="12"
                    FontWeight="SemiBold"
                    Margin="0,0,0,5"/>
 
-        <!-- A grade rola horizontalmente para caber uma máscara 7x7. -->
+        <!-- A grade rola horizontalmente para caber máscaras maiores. -->
         <Border BorderBrush="#CBD5E1"
                 BorderThickness="1"
                 Background="#F8FAFC"

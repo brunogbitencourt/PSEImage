@@ -37,6 +37,8 @@ public class ConvolutionFilterTests
     [InlineData(3)]
     [InlineData(5)]
     [InlineData(7)]
+    [InlineData(9)]
+    [InlineData(11)]
     public void MediaDeQualquerTamanhoDevePreservarImagemConstante(int size)
     {
         // A repetição das bordas impede escurecimento dos cantos.
@@ -59,6 +61,8 @@ public class ConvolutionFilterTests
     [InlineData(3)]
     [InlineData(5)]
     [InlineData(7)]
+    [InlineData(9)]
+    [InlineData(11)]
     public void GaussianoDeveSerNormalizadoESuavizarImagemConstante(int size)
     {
         double[,] kernel = ConvolutionKernels.Gaussian(size);
@@ -93,6 +97,31 @@ public class ConvolutionFilterTests
         ImageData result = new ConvolutionFilter().Apply(image, kernel);
 
         Assert.Equal(90, result.GetPixel(1, 1));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(7)]
+    [InlineData(9)]
+    [InlineData(11)]
+    public void LaplacianoMaiorDevePreservarRegioesConstantes(int size)
+    {
+        double[,] kernel = ConvolutionKernels.Laplacian(size);
+        Assert.Equal(size, kernel.GetLength(0));
+        Assert.Equal(size, kernel.GetLength(1));
+        Assert.InRange(Math.Abs(kernel.Cast<double>().Sum()), 0, 1e-10);
+
+        var image = new ImageData(2, 2);
+        for (int y = 0; y < 2; y++)
+            for (int x = 0; x < 2; x++)
+                image.SetPixel(x, y, 100);
+
+        var result = new ConvolutionFilter().Apply(image, kernel, useAbsoluteValue: true);
+
+        for (int y = 0; y < 2; y++)
+            for (int x = 0; x < 2; x++)
+                Assert.Equal(0, result.GetPixel(x, y));
     }
 
     [Fact]

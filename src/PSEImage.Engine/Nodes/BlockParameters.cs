@@ -73,7 +73,7 @@ public sealed class ConvolutionParameters : IBlockParameters
         {
             ConvolutionPreset.Mean => ConvolutionKernels.Mean(Size),
             ConvolutionPreset.Gaussian => ConvolutionKernels.Gaussian(Size),
-            ConvolutionPreset.Laplacian => ConvolutionKernels.Laplacian(),
+            ConvolutionPreset.Laplacian => ConvolutionKernels.Laplacian(Size),
             _ => throw new ArgumentOutOfRangeException(nameof(preset))
         };
 
@@ -86,9 +86,11 @@ public sealed class ConvolutionParameters : IBlockParameters
 
     public void Resize(int newSize)
     {
-        if (newSize is not (3 or 5 or 7))
+        // Os limites protegem a UI contra máscaras muito caras em imagens grandes.
+        // O kernel precisa ser ímpar para ter um pixel central definido.
+        if (newSize < 3 || newSize > 11 || newSize % 2 == 0)
             throw new ArgumentOutOfRangeException(
-                nameof(newSize), "Escolha uma máscara 3x3, 5x5 ou 7x7.");
+                nameof(newSize), "Escolha um tamanho ímpar entre 3 e 11.");
 
         if (newSize == Size)
             return;
@@ -105,10 +107,13 @@ public sealed class ConvolutionParameters : IBlockParameters
             return;
         }
 
-        // O preset Laplaciano disponível é 3x3. Na interface, a seleção
-        // de tamanho fica desabilitada enquanto esse preset está ativo.
+        // O Laplaciano também pode considerar vizinhos mais distantes.
+        // Recria a máscara com a nova dimensão; em 3x3 é o filtro clássico.
         if (Preset == ConvolutionPreset.Laplacian)
-            throw new InvalidOperationException("O Laplaciano predefinido usa 3x3.");
+        {
+            Kernel = ConvolutionKernels.Laplacian(newSize);
+            return;
+        }
 
         // Personalizado: mantém os pesos alinhados pelo CENTRO,
         // preenchendo novas posições com zero ou recortando as antigas.

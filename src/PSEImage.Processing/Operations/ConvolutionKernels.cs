@@ -42,16 +42,34 @@ public static class ConvolutionKernels
         return kernel;
     }
 
-    public static double[,] Laplacian()
+    // Mantém compatibilidade com a chamada antiga, Laplacian().
+    public static double[,] Laplacian() => Laplacian(3);
+
+    public static double[,] Laplacian(int size)
     {
-        // Aproximação discreta da segunda derivada (vizinhança de 4).
-        // A soma dos pesos é zero: regiões constantes geram resposta zero.
-        return new double[,]
+        ValidateSize(size);
+
+        // Aproximação multiescala da 2ª derivada espacial.
+        // Para 3x3, gera o Laplaciano clássico (centro 4, vizinhos -1).
+        // Em dimensões maiores, considera vizinhos nos quatro eixos
+        // a distâncias 1, 2, ..., raio com peso inverso ao quadrado.
+        int center = size / 2;
+        var kernel = new double[size, size];
+
+        for (int distance = 1; distance <= center; distance++)
         {
-            {  0, -1,  0 },
-            { -1,  4, -1 },
-            {  0, -1,  0 }
-        };
+            double weight = 1.0 / (distance * distance);
+
+            kernel[center - distance, center] -= weight; // acima
+            kernel[center + distance, center] -= weight; // abaixo
+            kernel[center, center - distance] -= weight; // esquerda
+            kernel[center, center + distance] -= weight; // direita
+            kernel[center, center] += 4.0 * weight;      // centro
+        }
+
+        // A soma dos pesos é zero: regiões constantes continuam pretas
+        // na resposta Laplaciana, independentemente do tamanho escolhido.
+        return kernel;
     }
 
     private static void ValidateSize(int size)

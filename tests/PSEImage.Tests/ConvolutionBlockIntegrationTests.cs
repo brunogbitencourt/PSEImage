@@ -85,8 +85,8 @@ public class ConvolutionBlockIntegrationTests
         Assert.Equal(ConvolutionPreset.Laplacian, b.Preset);
 
         b.ApplyPreset(ConvolutionPreset.Gaussian);
-        b.Resize(7);
-        Assert.Equal(7, b.Size);
+        b.Resize(11);
+        Assert.Equal(11, b.Size);
         Assert.False(b.UseAbsoluteValue);
         Assert.Equal(ConvolutionPreset.Gaussian, b.Preset);
     }
@@ -128,8 +128,13 @@ public class ConvolutionBlockIntegrationTests
         Assert.Equal(-1.0, p.Kernel[0, 1]);
         Assert.Equal(0.0, p.Kernel[0, 0]);
 
-        Assert.Throws<InvalidOperationException>(() => p.Resize(5));
+        // O Laplaciano pode crescer sem perder a resposta zero a regiões uniformes.
+        p.Resize(5);
+        Assert.Equal(5, p.Size);
+        Assert.Equal(ConvolutionPreset.Laplacian, p.Preset);
+        Assert.Equal(5.0, p.Kernel[2, 2]);
         Assert.Throws<ArgumentOutOfRangeException>(() => p.SetWeight(0, 0, double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => p.Resize(4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.Resize(13));
     }
 }

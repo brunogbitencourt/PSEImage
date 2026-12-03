@@ -313,28 +313,23 @@ public partial class BlockEditorWindow : Window
         ScheduleAutomaticExecution();
     }
 
-    private void ConvolutionSizeComboBox_SelectionChanged(
-        object sender, SelectionChangedEventArgs e)
+    private void ConvolutionSizeSlider_ValueChanged(
+        object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_updatingProperties ||
-            _selectedBlock?.Node.Parameters is not ConvolutionParameters parameters ||
-            ConvolutionSizeComboBox.SelectedIndex < 0)
+            _selectedBlock?.Node.Parameters is not ConvolutionParameters parameters)
             return;
 
-        // O seletor só apresenta tamanhos ímpares com centro definido.
-        int size = ConvolutionSizeComboBox.SelectedIndex switch
-        {
-            0 => 3,
-            1 => 5,
-            2 => 7,
-            _ => throw new NotSupportedException("Tamanho de máscara desconhecido.")
-        };
-
+        // O Slider só permite os tamanhos ímpares 3, 5, 7, 9 ou 11.
+        int size = (int)Math.Round(e.NewValue);
         if (size == parameters.Size)
             return;
 
+        // Atualiza o kernel do preset ou reposiciona os pesos personalizados.
         parameters.Resize(size);
         RefreshConvolutionControls(_selectedBlock.Node, parameters);
+
+        // Descarta resultados anteriores e executa com o novo tamanho.
         ClearProcessedPreviews();
         ScheduleAutomaticExecution();
     }
@@ -366,17 +361,10 @@ public partial class BlockEditorWindow : Window
         try
         {
             ConvolutionPresetComboBox.SelectedIndex = (int)parameters.Preset;
-            ConvolutionSizeComboBox.SelectedIndex = parameters.Size switch
-            {
-                3 => 0,
-                5 => 1,
-                7 => 2,
-                _ => throw new InvalidOperationException("Máscara não suportada no editor.")
-            };
-
-            // Neste trabalho, o preset de Laplaciano é fixo em 3x3.
-            ConvolutionSizeComboBox.IsEnabled =
-                parameters.Preset != ConvolutionPreset.Laplacian;
+            // Atualiza o controle do tamanho ao selecionar outro bloco.
+            ConvolutionSizeSlider.Value = parameters.Size;
+            ConvolutionSizeText.Text =
+                $"{parameters.Size} × {parameters.Size} ({parameters.Size * parameters.Size} pesos)";
             ConvolutionAbsoluteCheckBox.IsChecked = parameters.UseAbsoluteValue;
 
             BuildConvolutionMatrixGrid(node.Id, parameters.Kernel);
@@ -498,7 +486,7 @@ public partial class BlockEditorWindow : Window
             {
                 ConvolutionPresetComboBox.SelectedIndex =
                     (int)ConvolutionPreset.Custom;
-                ConvolutionSizeComboBox.IsEnabled = true;
+                // O tamanho permanece editável em qualquer preset.
             }
             finally
             {
