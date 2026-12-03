@@ -23,7 +23,8 @@ public sealed class GraphExecutor
                 new ImageDifferenceBlockProcessor(),
                 new ConvolutionBlockProcessor(),
                 new ErosionBlockProcessor(),
-                new DilationBlockProcessor()
+                new DilationBlockProcessor(),
+                new ImageSaveBlockProcessor()
             };
 
         _processors = implementations.ToDictionary(p => p.Type);

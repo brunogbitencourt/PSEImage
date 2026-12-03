@@ -137,6 +137,12 @@ public partial class BlockEditorWindow : Window
         AddNode(BlockType.Dilation);
     }
 
+    private void AddImageSave_Click(
+        object sender, RoutedEventArgs e)
+    {
+        AddNode(BlockType.ImageSave);
+    }
+
     private void AddNode(BlockType type)
     {
         int index = _graph.Nodes.Count;
@@ -160,6 +166,7 @@ public partial class BlockEditorWindow : Window
         control.OutputSelected += OnOutputSelected;
         control.InputSelected += OnInputSelected;
         control.PositionChanged += OnPositionChanged;
+        control.SaveRequested += SaveFromBlock;
 
         _controls.Add(node.Id, control);
 
@@ -252,6 +259,12 @@ public partial class BlockEditorWindow : Window
             {
                 MorphologyOptionsPanel.Visibility = Visibility.Collapsed;
             }
+
+            // Um bloco de Gravação é uma etapa independente do grafo.
+            // O arquivo é criado somente após clique explícito.
+            ImageSaveOptionsPanel.Visibility = node.Type == BlockType.ImageSave
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
         finally
         {
@@ -874,6 +887,7 @@ public partial class BlockEditorWindow : Window
         control.OutputSelected -= OnOutputSelected;
         control.InputSelected -= OnInputSelected;
         control.PositionChanged -= OnPositionChanged;
+        control.SaveRequested -= SaveFromBlock;
 
         // Remove o bloco visual.
         EditorCanvas.Children.Remove(control);
@@ -900,6 +914,8 @@ public partial class BlockEditorWindow : Window
         DifferenceOptionsPanel.Visibility = Visibility.Collapsed;
         ConvolutionOptionsPanel.Visibility = Visibility.Collapsed;
         MorphologyOptionsPanel.Visibility = Visibility.Collapsed;
+        ImageSaveOptionsPanel.Visibility = Visibility.Collapsed;
+        SaveBlockPngButton.IsEnabled = false;
         ResultPreview.Source = null;
 
         StatusText.Text =
@@ -916,6 +932,7 @@ public partial class BlockEditorWindow : Window
     {
         ResultPreview.Source = null;
         SavePreviewPngButton.Visibility = Visibility.Collapsed;
+        SaveBlockPngButton.IsEnabled = false;
         OtsuDiagnosticsPanel.Visibility = Visibility.Collapsed;
         OtsuHistogram.Clear();
 
@@ -950,6 +967,11 @@ public partial class BlockEditorWindow : Window
         {
             ResultPreview.Source = WpfImageAdapter.ToBitmapSource(image);
             SavePreviewPngButton.Visibility = Visibility.Visible;
+
+            // O botão lateral de gravação só fica ativo quando o
+            // bloco correspondente realmente possui uma imagem.
+            SaveBlockPngButton.IsEnabled =
+                _selectedBlock.Node.Type == BlockType.ImageSave;
         }
     }
 
@@ -975,18 +997,50 @@ public partial class BlockEditorWindow : Window
 
     private void SaveSelectedPreview_Click(object sender, RoutedEventArgs e)
     {
+        // Mantém a exportação direta da prévia de qualquer bloco.
         ImageData? image = GetSelectedPreviewImage();
 
-        if (image is null || _selectedBlock is null)
+        if (image is not null && _selectedBlock is not null)
+            SavePngImage(_selectedBlock.Node, image);
+    }
+
+    private void SaveSelectedBlock_Click(object sender, RoutedEventArgs e)
+    {
+        // Botão no painel lateral: grava exclusivamente o bloco selecionado.
+        if (_selectedBlock is not null)
+            SaveFromBlock(_selectedBlock);
+    }
+
+    private void SaveFromBlock(BlockControl control)
+    {
+        // O evento pode vir do botão dentro do bloco, sem precisar
+        // que ele seja o bloco atualmente selecionado no painel.
+        if (control.Node.Type != BlockType.ImageSave)
             return;
 
-        BlockNode node = _selectedBlock.Node;
+        if (_lastResults is null ||
+            !_lastResults.NodePreviews.TryGetValue(control.Node.Id, out ImageData? image))
+        {
+            StatusText.Text =
+                "Conecte uma imagem ao bloco Gravação PNG e execute o fluxo antes de salvar.";
+            return;
+        }
 
-        // Os nomes de arquivos são apenas sugestões; o usuário pode alterá-los.
+        // Salva a imagem realmente recebida por ESTE nó.
+        // Não salva automaticamente ao recalcular o grafo.
+        SavePngImage(control.Node, image);
+    }
+
+    private void SavePngImage(BlockNode node, ImageData image)
+    {
+        // A gravação é disparada somente por uma ação explícita do usuário.
+        // O nome sugerido pode ser alterado no diálogo de salvamento.
         string suggestedName = node.Type == BlockType.ImageInput &&
             _inputFileNames.TryGetValue(node.Id, out string? inputName)
                 ? $"{System.IO.Path.GetFileNameWithoutExtension(inputName)}_cinza.png"
-                : $"PSEImage_{node.Type}.png";
+                : node.Type == BlockType.ImageSave
+                    ? "PSEImage_Gravacao.png"
+                    : $"PSEImage_{node.Type}.png";
 
         var dialog = new SaveFileDialog
         {
@@ -1004,7 +1058,14 @@ public partial class BlockEditorWindow : Window
         try
         {
             WpfImageAdapter.SavePng(dialog.FileName, image);
-            StatusText.Text = "Imagem PNG salva com sucesso.";
+            StatusText.Text = $"Imagem PNG salva em {dialog.FileName}.";
+
+            // Destaca a conclusão no próprio bloco de gravação.
+            if (node.Type == BlockType.ImageSave &&
+                _controls.TryGetValue(node.Id, out var control))
+            {
+                control.SetStatus("PNG salvo");
+            }
         }
         catch (Exception ex)
         {

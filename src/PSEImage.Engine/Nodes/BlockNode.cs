@@ -10,7 +10,8 @@ public enum BlockType
     ImageDifference,
     Convolution,
     Erosion,
-    Dilation
+    Dilation,
+    ImageSave
 }
 
 public sealed class BlockNode

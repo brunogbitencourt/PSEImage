@@ -23,6 +23,7 @@ public partial class BlockControl : UserControl
     public event Action<BlockControl, string>? OutputSelected;
     public event Action<BlockControl>? PositionChanged;
     public event Action<BlockControl>? NodeSelected;
+    public event Action<BlockControl>? SaveRequested;
 
     public BlockControl(BlockNode node)
     {
@@ -30,6 +31,10 @@ public partial class BlockControl : UserControl
 
         _node = node;
         TitleText.Text = node.Definition.DisplayName;
+
+        // Só o bloco de Gravação possui um botão de salvamento próprio.
+        if (node.Type == BlockType.ImageSave)
+            SaveNodeButton.Visibility = Visibility.Visible;
 
         foreach (var port in node.Definition.Inputs)
         {
@@ -126,9 +131,18 @@ public partial class BlockControl : UserControl
         _isDragging = false;
     }
 
+    private void SaveNode_Click(object sender, RoutedEventArgs e)
+    {
+        // A interface principal escolhe o arquivo e salva a prévia
+        // deste bloco, sem afetar outros nós do fluxo.
+        SaveRequested?.Invoke(this);
+        e.Handled = true;
+    }
+
     public void SetPreview(BitmapSource? bitmap)
     {
         NodePreview.Source = bitmap;
+        SaveNodeButton.IsEnabled = bitmap is not null;
 
         if (bitmap is null)
         {

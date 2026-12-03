@@ -87,7 +87,16 @@ public static class BlockCatalog
                 "Dilatação",
                 new[] { new BlockPort("input", PortDirection.Input) },
                 new[] { new BlockPort("output", PortDirection.Output) },
-                () => new MorphologyParameters())
+                () => new MorphologyParameters()),
+
+            // O bloco de gravação possui entrada e saída, permitindo
+            // colocá-lo em qualquer etapa ou ramificação do fluxo.
+            [BlockType.ImageSave] = new(
+                BlockType.ImageSave,
+                "Gravação PNG",
+                new[] { new BlockPort("input", PortDirection.Input) },
+                new[] { new BlockPort("output", PortDirection.Output) },
+                () => new EmptyParameters())
         };
 
     public static BlockDefinition Get(BlockType type) =>

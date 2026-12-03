@@ -44,6 +44,21 @@
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
                                    FontSize="11"/>
+
+                        <!-- Disponível somente no bloco de Gravação PNG.
+                             O clique é explícito; executar o grafo não cria arquivos. -->
+                        <Button x:Name="SaveNodeButton"
+                                Content="Salvar PNG"
+                                Visibility="Collapsed"
+                                IsEnabled="False"
+                                Click="SaveNode_Click"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Bottom"
+                                Padding="12,4"
+                                FontSize="11"
+                                Margin="0,0,0,7"
+                                Cursor="Hand"
+                                ToolTip="Gravar a imagem recebida por este bloco"/>
                     </Grid>
                 </Border>
                 <TextBlock x:Name="PreviewStatusText"
