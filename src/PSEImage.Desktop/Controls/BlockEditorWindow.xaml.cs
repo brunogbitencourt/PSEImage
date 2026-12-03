@@ -363,11 +363,27 @@ public partial class BlockEditorWindow : Window
             ConvolutionPresetComboBox.SelectedIndex = (int)parameters.Preset;
             // Atualiza o controle do tamanho ao selecionar outro bloco.
             ConvolutionSizeSlider.Value = parameters.Size;
-            ConvolutionSizeText.Text =
-                $"{parameters.Size} × {parameters.Size} ({parameters.Size * parameters.Size} pesos)";
+            bool isMedian = parameters.Preset == ConvolutionPreset.Median;
+
+            ConvolutionSizeText.Text = isMedian
+                ? $"{parameters.Size} × {parameters.Size} ({parameters.Size * parameters.Size} pixels)"
+                : $"{parameters.Size} × {parameters.Size} ({parameters.Size * parameters.Size} pesos)";
+
+            // Mediana apenas ordena os pixels: não existem pesos editáveis
+            // nem opção de módulo para essa operação não linear.
+            ConvolutionKernelEditorPanel.Visibility =
+                isMedian ? Visibility.Collapsed : Visibility.Visible;
+            MedianFilterHelpText.Visibility =
+                isMedian ? Visibility.Visible : Visibility.Collapsed;
+            ConvolutionAbsoluteCheckBox.Visibility =
+                isMedian ? Visibility.Collapsed : Visibility.Visible;
+            ConvolutionAbsoluteHelpText.Visibility =
+                isMedian ? Visibility.Collapsed : Visibility.Visible;
+
             ConvolutionAbsoluteCheckBox.IsChecked = parameters.UseAbsoluteValue;
 
-            BuildConvolutionMatrixGrid(node.Id, parameters.Kernel);
+            if (!isMedian)
+                BuildConvolutionMatrixGrid(node.Id, parameters.Kernel);
         }
         finally
         {
@@ -437,6 +453,7 @@ public partial class BlockEditorWindow : Window
         BlockNode? node = _graph.Nodes.FirstOrDefault(n => n.Id == nodeId);
 
         if (node?.Parameters is not ConvolutionParameters parameters ||
+            parameters.Preset == ConvolutionPreset.Median ||
             row >= parameters.Size || column >= parameters.Size)
             return;
 

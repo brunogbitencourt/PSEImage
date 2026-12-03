@@ -11,6 +11,7 @@ namespace PSEImage.Engine.Graph;
 public sealed class ConvolutionBlockProcessor : IBlockProcessor
 {
     private readonly ConvolutionFilter _filter = new();
+    private readonly MedianFilter _median = new();
 
     public BlockType Type => BlockType.Convolution;
 
@@ -20,9 +21,13 @@ public sealed class ConvolutionBlockProcessor : IBlockProcessor
         ConvolutionParameters parameters =
             node.GetParameters<ConvolutionParameters>();
 
-        // Não altera a máscara, nem a imagem original.
-        ImageData image = _filter.Apply(
-            inputs["input"], parameters.Kernel, parameters.UseAbsoluteValue);
+        // A mediana NÃO é convolução: ela seleciona o valor central
+        // da vizinhança ordenada, sem utilizar os pesos do kernel.
+        // Os outros presets continuam usando a soma ponderada.
+        ImageData image = parameters.Preset == ConvolutionPreset.Median
+            ? _median.Apply(inputs["input"], parameters.Size)
+            : _filter.Apply(
+                inputs["input"], parameters.Kernel, parameters.UseAbsoluteValue);
 
         return new Dictionary<string, ImageData>
         {

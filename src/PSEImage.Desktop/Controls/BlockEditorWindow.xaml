@@ -250,11 +250,11 @@
                   Visibility="Collapsed"
                   Margin="0,0,0,20">
 
-        <TextBlock Text="Filtro de convolução"
+        <TextBlock Text="Filtro local"
                    FontWeight="SemiBold"
                    Margin="0,0,0,8"/>
 
-        <TextBlock Text="Máscara"
+        <TextBlock Text="Tipo de filtro"
                    FontSize="12"
                    Margin="0,0,0,4"/>
 
@@ -266,9 +266,10 @@
           <ComboBoxItem Content="Média"/>
           <ComboBoxItem Content="Gaussiano"/>
           <ComboBoxItem Content="Laplaciano"/>
+          <ComboBoxItem Content="Mediana"/>
         </ComboBox>
 
-        <TextBlock Text="Tamanho da máscara"
+        <TextBlock Text="Tamanho da janela"
                    FontSize="12"
                    Margin="0,0,0,4"/>
 
@@ -294,6 +295,9 @@
                    TextWrapping="Wrap"
                    Margin="0,0,0,10"/>
 
+        <!-- A mediana não possui coeficientes: a matriz é mostrada
+             apenas para filtros que fazem convolução. -->
+        <StackPanel x:Name="ConvolutionKernelEditorPanel">
         <TextBlock Text="Pesos da máscara (editáveis)"
                    FontSize="12"
                    FontWeight="SemiBold"
@@ -320,6 +324,15 @@
                    Foreground="#64748B"
                    TextWrapping="Wrap"
                    Margin="0,0,0,8"/>
+        </StackPanel>
+
+        <TextBlock x:Name="MedianFilterHelpText"
+                   Text="A mediana não utiliza pesos. Ela ordena os valores da janela e escolhe o pixel central. Ideal para ruído sal e pimenta."
+                   Visibility="Collapsed"
+                   Foreground="#475569"
+                   FontSize="11"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,10"/>
 
         <CheckBox x:Name="ConvolutionAbsoluteCheckBox"
                   Content="Usar valor absoluto (bordas)"
@@ -327,7 +340,8 @@
                   Unchecked="ConvolutionAbsoluteCheckBox_Changed"
                   Margin="0,0,0,4"/>
 
-        <TextBlock Text="Sem módulo: resultados negativos viram 0. Com módulo: bordas negativas também aparecem."
+        <TextBlock x:Name="ConvolutionAbsoluteHelpText"
+                   Text="Sem módulo: resultados negativos viram 0. Com módulo: bordas negativas também aparecem."
                    FontSize="11"
                    Foreground="#64748B"
                    TextWrapping="Wrap"/>

@@ -44,7 +44,8 @@ public enum ConvolutionPreset
     Custom,
     Mean,
     Gaussian,
-    Laplacian
+    Laplacian,
+    Median // Filtro local não linear; não utiliza convolução.
 }
 
 /// <summary>
@@ -62,10 +63,16 @@ public sealed class ConvolutionParameters : IBlockParameters
 
     public void ApplyPreset(ConvolutionPreset preset)
     {
-        // Personalizado preserva os pesos atuais para que possam ser editados.
-        if (preset == ConvolutionPreset.Custom)
+        // Personalizado mantém a matriz atual editável.
+        // Mediana também conserva a matriz apenas para guardar o tamanho
+        // da vizinhança: seus pesos NÃO são utilizados no cálculo.
+        if (preset is ConvolutionPreset.Custom or ConvolutionPreset.Median)
         {
             Preset = preset;
+
+            if (preset == ConvolutionPreset.Median)
+                UseAbsoluteValue = false; // Mediana já retorna um byte válido.
+
             return;
         }
 
@@ -115,6 +122,9 @@ public sealed class ConvolutionParameters : IBlockParameters
             return;
         }
 
+        // Personalizado / Mediana: mantém as dimensões e os pesos
+        // eventualmente existentes alinhados pelo CENTRO.
+        // No modo Mediana, os valores guardados não afetam o resultado.
         // Personalizado: mantém os pesos alinhados pelo CENTRO,
         // preenchendo novas posições com zero ou recortando as antigas.
         var resized = new double[newSize, newSize];
