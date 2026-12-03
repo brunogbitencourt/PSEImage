@@ -4,8 +4,8 @@ namespace PSEImage.Processing.Operations;
 
 /// <summary>
 /// Filtro de mediana para imagens em escala de cinza.
-/// Diferentemente da convolução, não multiplica pixels por pesos:
-/// o resultado é o valor CENTRAL da vizinhança depois de ordenada.
+/// Diferente da convolução, ele não usa pesos na janela:
+/// coleta os pixels vizinhos, ordena e escolhe o valor do meio.
 /// </summary>
 public sealed class MedianFilter
 {
@@ -13,8 +13,7 @@ public sealed class MedianFilter
     {
         ArgumentNullException.ThrowIfNull(image);
 
-        // A interface permite janelas ímpares de 3x3 até 11x11.
-        // O tamanho ímpar garante uma mediana única.
+        // Janelas 3x3, 5x5, ..., 11x11 possuem um elemento central único.
         if (windowSize < 3 || windowSize > 11 || windowSize % 2 == 0)
         {
             throw new ArgumentOutOfRangeException(
@@ -22,68 +21,51 @@ public sealed class MedianFilter
         }
 
         var output = new ImageData(image.Width, image.Height);
-        int radius = windowSize / 2;
-        int medianPosition = (windowSize * windowSize) / 2 + 1;
 
-        // Como cada pixel é um byte (0..255), usamos um histograma com
-        // 256 posições para localizar a mediana sem ordenar arrays grandes.
-        // Reutilizamos esse histograma ao avançar horizontalmente.
-        var histogram = new int[256];
-
+        // Os dois laços externos percorrem TODOS os pixels da imagem.
         for (int y = 0; y < image.Height; y++)
         {
-            Array.Clear(histogram);
-
-            // Monta a primeira janela da linha, centrada em x = 0.
-            // Math.Clamp replica pixels das bordas fora da imagem.
-            for (int dy = -radius; dy <= radius; dy++)
-            {
-                int sourceY = Math.Clamp(y + dy, 0, image.Height - 1);
-
-                for (int dx = -radius; dx <= radius; dx++)
-                {
-                    int sourceX = Math.Clamp(dx, 0, image.Width - 1);
-                    histogram[image.GetPixel(sourceX, sourceY)]++;
-                }
-            }
-
             for (int x = 0; x < image.Width; x++)
             {
-                // A mediana é o elemento central da lista ordenada:
-                // numa máscara 3x3, é o 5º valor entre os 9 pixels.
-                int cumulativeCount = 0;
+                // Calcula a mediana da vizinhança centrada em (x, y).
+                byte median = CalculateMedian(image, x, y, windowSize);
 
-                for (int intensity = 0; intensity < histogram.Length; intensity++)
-                {
-                    cumulativeCount += histogram[intensity];
-
-                    if (cumulativeCount >= medianPosition)
-                    {
-                        output.SetPixel(x, y, (byte)intensity);
-                        break;
-                    }
-                }
-
-                if (x == image.Width - 1)
-                    break;
-
-                // Avançando a janela uma coluna para a direita,
-                // removemos a coluna que saiu e adicionamos a que entrou.
-                // É equivalente a reconstruir a janela inteira, mas é mais
-                // eficiente para máscaras 7x7, 9x9 e 11x11.
-                int leavingX = Math.Clamp(x - radius, 0, image.Width - 1);
-                int enteringX = Math.Clamp(x + radius + 1, 0, image.Width - 1);
-
-                for (int dy = -radius; dy <= radius; dy++)
-                {
-                    int sourceY = Math.Clamp(y + dy, 0, image.Height - 1);
-                    histogram[image.GetPixel(leavingX, sourceY)]--;
-                    histogram[image.GetPixel(enteringX, sourceY)]++;
-                }
+                // Escreve em uma nova imagem, sem modificar a entrada.
+                output.SetPixel(x, y, median);
             }
         }
 
-        // Nunca modificamos os pixels de entrada durante o processamento.
         return output;
+    }
+
+    private static byte CalculateMedian(
+        ImageData image, int px, int py, int windowSize)
+    {
+        int radius = windowSize / 2;
+
+        // Exemplo: janela 3x3 -> vetor de 9 valores.
+        var values = new byte[windowSize * windowSize];
+        int index = 0;
+
+        // Os dois laços internos percorrem a vizinhança do pixel atual.
+        for (int dy = -radius; dy <= radius; dy++)
+        {
+            for (int dx = -radius; dx <= radius; dx++)
+            {
+                // Quando a janela sai da imagem, replica o pixel da borda.
+                int sourceX = Math.Clamp(px + dx, 0, image.Width - 1);
+                int sourceY = Math.Clamp(py + dy, 0, image.Height - 1);
+
+                // Guarda todos os valores da janela em um vetor.
+                values[index++] = image.GetPixel(sourceX, sourceY);
+            }
+        }
+
+        // Ordena do menor para o maior (ex.: 10, 10, 12, 50, 255).
+        Array.Sort(values);
+
+        // Janela ímpar -> a posição central é values.Length / 2.
+        // Para 9 valores, escolhemos o índice 4 (quinto elemento).
+        return values[values.Length / 2];
     }
 }

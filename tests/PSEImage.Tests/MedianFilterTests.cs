@@ -58,11 +58,11 @@ public class MedianFilterTests
     [InlineData(7)]
     [InlineData(9)]
     [InlineData(11)]
-    public void DeveCoincidirComOrdenacaoConvencionalEmTodosOsPixels(int size)
+    public void DeveCalcularMedianaCorretamenteEmTodosOsPixels(int size)
     {
-        // Compara a versão otimizada por histograma com uma referência
-        // simples que ordena a janela inteira; também valida bordas,
-        // janelas maiores que a imagem e imagens retangulares.
+        // Verifica pixel a pixel o resultado da mediana clássica,
+        // inclusive nas bordas, em janelas maiores que a imagem
+        // e em imagens retangulares.
         var input = new ImageData(5, 4);
 
         for (int y = 0; y < input.Height; y++)
