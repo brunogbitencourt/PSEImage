@@ -80,17 +80,6 @@ com `1` **não equivale** a uma máscara de média.
 - **Zoom:** use os botões acima do workspace ou **Ctrl + roda do mouse**.
 - **Mover o workspace:** arraste com o botão do meio.
 
-## Roteiro sugerido para o vídeo (4 a 5 minutos)
-
-- **0:00–0:30:** apresentar o título, aluno, professora e objetivo do PSE.
-- **0:30–1:15:** mostrar carregamento de PNG, conexões e brilho/complemento.
-- **1:15–2:15:** demonstrar a convolução personalizada (`1/9`)
-  e comparar Média, Gaussiano, Laplaciano e Mediana.
-- **2:15–3:15:** apresentar Otsu e o histograma; aplicar Erosão e Dilatação
-  com elementos quadrado e em cruz.
-- **3:15–4:00:** mostrar Diferença de imagens, as prévias e o grafo com ramos.
-- **4:00–4:45:** adicionar **Gravação PNG** no fluxo, salvar a saída e
-  abrir o arquivo gerado; encerrar com o panorama dos requisitos.
 
 ## Gerar executável
 
