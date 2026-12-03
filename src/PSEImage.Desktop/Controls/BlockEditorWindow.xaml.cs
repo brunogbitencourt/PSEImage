@@ -397,6 +397,10 @@ public partial class BlockEditorWindow : Window
             // nem opção de módulo para essa operação não linear.
             ConvolutionKernelEditorPanel.Visibility =
                 isMedian ? Visibility.Collapsed : Visibility.Visible;
+            ConvolutionCustomHelpText.Visibility =
+                parameters.Preset == ConvolutionPreset.Custom
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
             MedianFilterHelpText.Visibility =
                 isMedian ? Visibility.Visible : Visibility.Collapsed;
             ConvolutionAbsoluteCheckBox.Visibility =

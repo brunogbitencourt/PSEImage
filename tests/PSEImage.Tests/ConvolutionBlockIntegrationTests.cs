@@ -12,6 +12,10 @@ public class ConvolutionBlockIntegrationTests
         var graph = new BlockGraph();
         var source = new BlockNode(BlockType.ImageInput, 0, 0);
         var convolution = new BlockNode(BlockType.Convolution, 100, 0);
+        // Este teste exercita especificamente a Média, que agora é escolhida
+        // explicitamente; novos blocos iniciam no modo Personalizado.
+        convolution.GetParameters<ConvolutionParameters>()
+            .ApplyPreset(ConvolutionPreset.Mean);
         var display = new BlockNode(BlockType.Display, 200, 0);
 
         // Adiciona fora da ordem topológica de propósito.
@@ -64,12 +68,14 @@ public class ConvolutionBlockIntegrationTests
         var a = first.GetParameters<ConvolutionParameters>();
         var b = second.GetParameters<ConvolutionParameters>();
 
-        Assert.Equal(ConvolutionPreset.Mean, a.Preset);
+        Assert.Equal(ConvolutionPreset.Custom, a.Preset);
         Assert.Equal(3, a.Size);
+        Assert.Equal(1.0, a.Kernel[0, 0]);
+        Assert.Equal(1.0, a.Kernel[1, 1]);
 
         a.SetWeight(1, 1, -3);
         Assert.Equal(ConvolutionPreset.Custom, a.Preset);
-        Assert.Equal(1.0 / 9.0, b.Kernel[1, 1], precision: 10);
+        Assert.Equal(1.0, b.Kernel[1, 1], precision: 10);
 
         a.Resize(5);
         Assert.Equal(5, a.Size);
@@ -136,5 +142,69 @@ public class ConvolutionBlockIntegrationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => p.SetWeight(0, 0, double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => p.Resize(4));
         Assert.Throws<ArgumentOutOfRangeException>(() => p.Resize(13));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(7)]
+    [InlineData(9)]
+    [InlineData(11)]
+    public void PersonalizadoDeveComecarComTodosOsPesosUm(int size)
+    {
+        var parameters = new ConvolutionParameters();
+
+        parameters.Resize(size);
+
+        Assert.Equal(ConvolutionPreset.Custom, parameters.Preset);
+        Assert.Equal(size, parameters.Size);
+
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                Assert.Equal(1.0, parameters.Kernel[y, x]);
+    }
+
+    [Fact]
+    public void SelecionarPersonalizadoAPartirDePresetDeveReinicializarComUm()
+    {
+        var parameters = new ConvolutionParameters();
+
+        parameters.ApplyPreset(ConvolutionPreset.Mean);
+        Assert.Equal(1.0 / 9.0, parameters.Kernel[0, 0], precision: 10);
+
+        parameters.ApplyPreset(ConvolutionPreset.Custom);
+
+        for (int y = 0; y < 3; y++)
+            for (int x = 0; x < 3; x++)
+                Assert.Equal(1.0, parameters.Kernel[y, x]);
+
+        // Selecionar Personalizado novamente não deve apagar edições.
+        parameters.SetWeight(1, 1, -2);
+        parameters.ApplyPreset(ConvolutionPreset.Custom);
+        Assert.Equal(-2.0, parameters.Kernel[1, 1]);
+
+        // Cada filtro conhecido continua usando seus próprios pesos.
+        parameters.ApplyPreset(ConvolutionPreset.Mean);
+        Assert.Equal(1.0 / 9.0, parameters.Kernel[0, 0], precision: 10);
+        parameters.ApplyPreset(ConvolutionPreset.Gaussian);
+        Assert.Equal(4.0 / 16.0, parameters.Kernel[1, 1], precision: 10);
+    }
+
+    [Fact]
+    public void RedimensionarPersonalizadoDevePreservarCentroEPreencherNovosPesosComUm()
+    {
+        var parameters = new ConvolutionParameters();
+
+        parameters.SetWeight(1, 1, -3);
+        parameters.Resize(5);
+
+        Assert.Equal(ConvolutionPreset.Custom, parameters.Preset);
+        Assert.Equal(-3.0, parameters.Kernel[2, 2]);
+        Assert.Equal(1.0, parameters.Kernel[0, 0]);
+        Assert.Equal(1.0, parameters.Kernel[4, 4]);
+
+        // Voltar ao tamanho original mantém o centro editado.
+        parameters.Resize(3);
+        Assert.Equal(-3.0, parameters.Kernel[1, 1]);
     }
 }

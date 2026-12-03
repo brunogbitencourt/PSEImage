@@ -78,8 +78,9 @@ public class MedianBlockIntegrationTests
             Assert.Equal(size, a.Size);
         }
 
-        Assert.Equal(ConvolutionPreset.Mean, b.Preset);
+        Assert.Equal(ConvolutionPreset.Custom, b.Preset);
         Assert.Equal(3, b.Size);
+        Assert.Equal(1.0, b.Kernel[1, 1]);
 
         // Voltando para Gaussiano, gera os pesos correspondentes ao tamanho.
         a.ApplyPreset(ConvolutionPreset.Gaussian);

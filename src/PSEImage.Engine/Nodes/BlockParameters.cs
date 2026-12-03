@@ -54,25 +54,34 @@ public enum ConvolutionPreset
 /// </summary>
 public sealed class ConvolutionParameters : IBlockParameters
 {
-    // Por padrão, o bloco já funciona como média 3x3.
-    public ConvolutionPreset Preset { get; private set; } = ConvolutionPreset.Mean;
-    public double[,] Kernel { get; private set; } = ConvolutionKernels.Mean(3);
+    // Novo bloco começa com uma máscara PERSONALIZADA 3x3 de pesos 1.
+    // Atenção: todos 1 produzem uma soma, não a média (que soma 1).
+    public ConvolutionPreset Preset { get; private set; } = ConvolutionPreset.Custom;
+    public double[,] Kernel { get; private set; } = CreateOnesKernel(3);
     public bool UseAbsoluteValue { get; set; }
 
     public int Size => Kernel.GetLength(0);
 
     public void ApplyPreset(ConvolutionPreset preset)
     {
-        // Personalizado mantém a matriz atual editável.
-        // Mediana também conserva a matriz apenas para guardar o tamanho
-        // da vizinhança: seus pesos NÃO são utilizados no cálculo.
-        if (preset is ConvolutionPreset.Custom or ConvolutionPreset.Median)
+        // Ao selecionar Personalizado vindo de outro preset, preenche
+        // a máscara com 1, facilitando a edição manual dos coeficientes.
+        // Se já estiver em Personalizado, não apaga alterações do usuário.
+        if (preset == ConvolutionPreset.Custom)
+        {
+            if (Preset != ConvolutionPreset.Custom)
+                Kernel = CreateOnesKernel(Size);
+
+            Preset = preset;
+            UseAbsoluteValue = false;
+            return;
+        }
+
+        // Mediana apenas guarda o tamanho da janela e não usa seus pesos.
+        if (preset == ConvolutionPreset.Median)
         {
             Preset = preset;
-
-            if (preset == ConvolutionPreset.Median)
-                UseAbsoluteValue = false; // Mediana já retorna um byte válido.
-
+            UseAbsoluteValue = false;
             return;
         }
 
@@ -122,12 +131,12 @@ public sealed class ConvolutionParameters : IBlockParameters
             return;
         }
 
-        // Personalizado / Mediana: mantém as dimensões e os pesos
-        // eventualmente existentes alinhados pelo CENTRO.
-        // No modo Mediana, os valores guardados não afetam o resultado.
-        // Personalizado: mantém os pesos alinhados pelo CENTRO,
-        // preenchendo novas posições com zero ou recortando as antigas.
-        var resized = new double[newSize, newSize];
+        // Redimensionar preserva os pesos existentes pelo CENTRO.
+        // No modo Personalizado, novos coeficientes começam com 1;
+        // no modo Mediana, o valor do peso não influencia o resultado.
+        var resized = Preset == ConvolutionPreset.Custom
+            ? CreateOnesKernel(newSize)
+            : new double[newSize, newSize];
         int offset = (newSize - Size) / 2;
 
         for (int y = 0; y < Size; y++)
@@ -143,6 +152,17 @@ public sealed class ConvolutionParameters : IBlockParameters
         }
 
         Kernel = resized;
+    }
+
+    private static double[,] CreateOnesKernel(int size)
+    {
+        var kernel = new double[size, size];
+
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                kernel[y, x] = 1.0;
+
+        return kernel;
     }
 
     public void SetWeight(int row, int column, double weight)

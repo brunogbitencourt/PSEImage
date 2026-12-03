@@ -334,6 +334,14 @@
                    Foreground="#64748B"
                    TextWrapping="Wrap"
                    Margin="0,0,0,8"/>
+
+        <TextBlock x:Name="ConvolutionCustomHelpText"
+                   Text="Personalizado: a matriz começa com pesos 1. Isso soma os pixels da vizinhança e pode saturar em 255. Para suavizar pela média, escolha o preset Média."
+                   FontSize="11"
+                   Foreground="#92400E"
+                   TextWrapping="Wrap"
+                   Visibility="Collapsed"
+                   Margin="0,0,0,8"/>
         </StackPanel>
 
         <TextBlock x:Name="MedianFilterHelpText"
