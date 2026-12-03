@@ -535,6 +535,7 @@ public partial class BlockEditorWindow : Window
     private void RefreshPreview()
     {
         ResultPreview.Source = null;
+        SavePreviewPngButton.Visibility = Visibility.Collapsed;
         OtsuDiagnosticsPanel.Visibility = Visibility.Collapsed;
         OtsuHistogram.Clear();
 
@@ -562,23 +563,79 @@ public partial class BlockEditorWindow : Window
             OtsuDiagnosticsPanel.Visibility = Visibility.Visible;
         }
 
-        // Primeiro tenta mostrar a saída processada.
-        if (_lastResults is not null &&
-            _lastResults.NodePreviews.TryGetValue(
-                nodeId, out var result))
-        {
-            ResultPreview.Source =
-                WpfImageAdapter.ToBitmapSource(result);
+        // Visualização e salvamento consultam a mesma imagem.
+        ImageData? image = GetSelectedPreviewImage();
 
-            return;
+        if (image is not null)
+        {
+            ResultPreview.Source = WpfImageAdapter.ToBitmapSource(image);
+            SavePreviewPngButton.Visibility = Visibility.Visible;
         }
+    }
 
-        // Se for um bloco de entrada, mostra a imagem.
-        if (_inputImages.TryGetValue(
-            nodeId, out var input))
+    // Prioriza o resultado processado; blocos de entrada podem ser
+    // visualizados e salvos mesmo antes de executar o grafo.
+    private ImageData? GetSelectedPreviewImage()
+    {
+        if (_selectedBlock is null)
+            return null;
+
+        Guid nodeId = _selectedBlock.Node.Id;
+
+        if (_lastResults is not null &&
+            _lastResults.NodePreviews.TryGetValue(nodeId, out var processed))
+            return processed;
+
+        if (_selectedBlock.Node.Type == BlockType.ImageInput &&
+            _inputImages.TryGetValue(nodeId, out var input))
+            return input;
+
+        return null;
+    }
+
+    private void SaveSelectedPreview_Click(object sender, RoutedEventArgs e)
+    {
+        ImageData? image = GetSelectedPreviewImage();
+
+        if (image is null || _selectedBlock is null)
+            return;
+
+        BlockNode node = _selectedBlock.Node;
+
+        // Os nomes de arquivos são apenas sugestões; o usuário pode alterá-los.
+        string suggestedName = node.Type == BlockType.ImageInput &&
+            _inputFileNames.TryGetValue(node.Id, out string? inputName)
+                ? $"{System.IO.Path.GetFileNameWithoutExtension(inputName)}_cinza.png"
+                : $"PSEImage_{node.Type}.png";
+
+        var dialog = new SaveFileDialog
         {
-            ResultPreview.Source =
-                WpfImageAdapter.ToBitmapSource(input);
+            Title = "Salvar imagem do bloco",
+            Filter = "Imagem PNG (*.png)|*.png",
+            DefaultExt = ".png",
+            AddExtension = true,
+            FileName = suggestedName,
+            OverwritePrompt = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            WpfImageAdapter.SavePng(dialog.FileName, image);
+            StatusText.Text = "Imagem PNG salva com sucesso.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Erro ao salvar PNG: {ex.Message}";
+
+            MessageBox.Show(
+                this,
+                $"Não foi possível salvar a imagem: {ex.Message}",
+                "Erro ao salvar PNG",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
